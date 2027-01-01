@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .executable(name: "OrchestrAI", targets: ["OrchestrAI"]),
         .executable(name: "OrchestrAIMailReader", targets: ["OrchestrAIMailReader"]),
+        .executable(name: "OrchestrAIPluginReader", targets: ["OrchestrAIPluginReader"]),
         .executable(name: "orchestrai-eval", targets: ["OrchestrAIEval"]),
     ],
     dependencies: [
@@ -26,6 +27,7 @@ let package = Package(
             ]),
         .executableTarget(name: "OrchestrAI", dependencies: ["OrchestrAICore", "OrchestrAILLM"]),
         .executableTarget(name: "OrchestrAIMailReader", dependencies: ["OrchestrAICore"]),
+        .executableTarget(name: "OrchestrAIPluginReader", dependencies: ["OrchestrAICore"]),
         .executableTarget(name: "OrchestrAIEval", dependencies: ["OrchestrAICore", "OrchestrAILLM"]),
         .testTarget(name: "OrchestrAICoreTests", dependencies: ["OrchestrAICore"]),
     ]

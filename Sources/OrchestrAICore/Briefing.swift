@@ -121,4 +121,9 @@ extension Calendar {
         let parts = dateComponents([.hour, .minute], from: date)
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
+
+    /// 그날의 정한 시각. 자정부터 센 분으로 받는다.
+    public func date(atMinute minute: Int, of day: Date) -> Date {
+        date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: day) ?? day
+    }
 }

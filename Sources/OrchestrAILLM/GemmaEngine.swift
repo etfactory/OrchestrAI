@@ -45,12 +45,13 @@ public actor GemmaEngine: OrchestrAICore.LanguageModel {
         self.onTiming = onTiming
     }
 
-    /// FileManager가 알려 주는 샌드박스 폴더가 아닌 실제 홈 폴더.
-    public static var defaultFolder: URL {
+    /// 모델과 내 플러그인을 두는 곳. FileManager가 알려 주는 샌드박스 폴더가 아닌 실제 홈 폴더에 있다.
+    public static var supportFolder: URL {
         let home = getpwuid(getuid()).flatMap { $0.pointee.pw_dir }.map { String(cString: $0) } ?? NSHomeDirectory()
-        return URL(fileURLWithPath: home)
-            .appending(path: "Library/Application Support/OrchestrAI/Models/gemma-4-12B-it-4bit")
+        return URL(fileURLWithPath: home).appending(path: "Library/Application Support/OrchestrAI")
     }
+
+    public static var defaultFolder: URL { supportFolder.appending(path: "Models/gemma-4-12B-it-4bit") }
 
     public func respond(
         instructions: String, prompt: String, maxTokens: Int, onText: @Sendable (String) async -> Void

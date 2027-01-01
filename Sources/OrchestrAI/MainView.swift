@@ -7,6 +7,7 @@ struct MainView: View {
         case newChat(projectID: UUID?)
         case chat(UUID)
         case inbox
+        case plugins
     }
 
     private static let sidebarWidth: CGFloat = 240
@@ -27,6 +28,8 @@ struct MainView: View {
                     conversation(chat)
                 } else if selection == .inbox {
                     InboxView(model: model)
+                } else if selection == .plugins {
+                    PluginsView(model: model)
                 } else {
                     welcome
                 }

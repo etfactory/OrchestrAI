@@ -184,9 +184,7 @@ public enum Prompts {
     }
 
     private static func dayText(_ date: Date, calendar: Calendar) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
-        let weekday = weekdayNames[(parts.weekday ?? 1) - 1]
-        return String(format: "%04d-%02d-%02d (%@)", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, weekday)
+        "\(date.numericDay(calendar: calendar)) (\(weekdayNames[calendar.component(.weekday, from: date) - 1]))"
     }
 
     private static func timeText(_ date: Date, calendar: Calendar) -> String {

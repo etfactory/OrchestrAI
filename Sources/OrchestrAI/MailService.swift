@@ -30,49 +30,20 @@ struct MailService: Sendable {
         return mail
     }
 
-    /// 도우미는 별도 프로세스라서 Mail이 느려도 앱이 멈추지 않고, 취소하면 읽기도 끝난다.
     func messages(from source: Source) async throws -> MailBatch {
-        // 함께 써도 안전하다. XPC 연결은 어느 스레드에서나 쓰고 끊을 수 있다.
-        nonisolated(unsafe) let connection = NSXPCConnection(serviceName: MailReader.serviceName)
-        connection.remoteObjectInterface = NSXPCInterface(with: MailReading.self)
-        connection.resume()
-        defer { connection.invalidate() }
-
         do {
-            let json = try await withTaskCancellationHandler {
-                try await Self.read(source, over: connection)
-            } onCancel: {
-                connection.invalidate()
-            }
-            return try MailBatch(json: json)
-        } catch {
-            // 취소해도 읽기가 실패하므로, Mail의 문제가 아니라 취소로 알린다.
-            try Task.checkCancellation()
-            throw error
-        }
-    }
-
-    /// XPC는 두 처리기 중 정확히 하나를 한 번만 부른다.
-    private static func read(_ source: Source, over connection: NSXPCConnection) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            let proxy = connection.remoteObjectProxyWithErrorHandler { error in
-                continuation.resume(throwing: failure(error.localizedDescription))
-            }
-            guard let reader = proxy as? MailReading else {
-                return continuation.resume(throwing: failure("Mail helper is unavailable"))
-            }
-            let reply: @Sendable (Data?, String?) -> Void = { json, detail in
-                if let json {
-                    continuation.resume(returning: json)
-                } else {
-                    continuation.resume(throwing: failure(detail ?? "No reply"))
+            let json = try await HelperConnection.request(
+                MailReader.serviceName, interface: { NSXPCInterface(with: MailReading.self) }, as: MailReading.self
+            ) { reader, reply in
+                switch source {
+                case .received: reader.readMail(isSent: false, reply: reply)
+                case .sent: reader.readMail(isSent: true, reply: reply)
+                case .single(let id): reader.readMail(id: id, reply: reply)
                 }
             }
-            switch source {
-            case .received: reader.readMail(isSent: false, reply: reply)
-            case .sent: reader.readMail(isSent: true, reply: reply)
-            case .single(let id): reader.readMail(id: id, reply: reply)
-            }
+            return try MailBatch(json: json)
+        } catch let failure as HelperConnection.Failure {
+            throw Self.failure(failure.detail)
         }
     }
 

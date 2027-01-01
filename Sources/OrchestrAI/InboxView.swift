@@ -29,6 +29,7 @@ struct InboxView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                ForEach(model.activePlugins) { PluginCard(model: model, plugin: $0) }
                 promiseSection(knownPromiseIDs, title: "내가 한 약속")
                 if shown.isEmpty {
                     Text("확인할 메일이 없습니다.").foregroundStyle(.secondary)
@@ -126,17 +127,6 @@ private struct AlertControls: View {
     let model: AppModel
     private var alerts: AlertSettings { model.alerts }
 
-    /// 시각 선택기는 날짜로, 설정은 자정부터 센 분으로 다룬다.
-    private var time: Binding<Date> {
-        let calendar = model.calendar
-        return Binding(
-            get: {
-                calendar.date(
-                    bySettingHour: alerts.briefingMinute / 60, minute: alerts.briefingMinute % 60, second: 0, of: .now) ?? .now
-            },
-            set: { model.setBriefingMinute(calendar.minuteOfDay(of: $0)) })
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SettingRow(title: "중요한 메일 알림", isOn: binding(\.alertsUrgentMail, model.setUrgentAlerts))
@@ -146,7 +136,8 @@ private struct AlertControls: View {
                 .help("메일을 정리할 때 최근 3일 동안 보낸 메일도 읽고, 하겠다고 한 일을 기한 전에 알립니다")
             SettingRow(title: "아침 브리핑", isOn: binding(\.showsBriefing, model.setBriefing)) {
                 Button("미리 보기") { Task { await model.previewBriefing() } }
-                DatePicker("브리핑 시각", selection: time, displayedComponents: .hourAndMinute).labelsHidden()
+                MinutePicker(title: "브리핑 시각", calendar: model.calendar, minute: Binding(
+                    get: { alerts.briefingMinute }, set: { model.setBriefingMinute($0) }))
             }
             .help("정한 시각이 지나고 Mac을 쓰기 시작하면 한 번 알립니다")
         }

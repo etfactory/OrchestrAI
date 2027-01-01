@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "example",
+  "name": "예제 플러그인",
+  "about": "예제용 도메인을 설명하는 IANA 페이지의 제목과 설명을 읽고, 글 부분을 사진으로 저장합니다.",
+  "url": "https://www.iana.org/help/example-domains",
+  "fields": { "title": "h1", "text": "p" },
+  "card": { "title": "{title}", "body": "{text}" },
+  "copy": "{title}\n{url}",
+  "captures": [{ "name": "글", "element": "article" }]
+}

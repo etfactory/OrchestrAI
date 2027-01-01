@@ -105,14 +105,15 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
     let sentLog: [SentRecord]
     /// 발신자의 중요도를 짐작하는 데 쓰는 사용자의 결정.
     let senderDecisions: [SenderDecision]
+    public let plugins: [InstalledPlugin]
 
     public init(projects: [Project] = [], chats: [Chat] = []) {
-        self.init(projects: projects, chats: chats, inbox: [], promises: [], sentLog: [], senderDecisions: [])
+        self.init(projects: projects, chats: chats, inbox: [], promises: [], sentLog: [], senderDecisions: [], plugins: [])
     }
 
     private init(
         projects: [Project], chats: [Chat], inbox: [InboxItem], promises: [Promise], sentLog: [SentRecord],
-        senderDecisions: [SenderDecision]
+        senderDecisions: [SenderDecision], plugins: [InstalledPlugin]
     ) {
         self.projects = projects
         self.chats = chats
@@ -120,6 +121,7 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
         self.promises = promises
         self.sentLog = sentLog
         self.senderDecisions = senderDecisions
+        self.plugins = plugins
     }
 
     public init(from decoder: any Decoder) throws {
@@ -131,16 +133,18 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
         promises = try container.decodeIfPresent([Promise].self, forKey: .promises) ?? []
         sentLog = try container.decodeIfPresent([SentRecord].self, forKey: .sentLog) ?? []
         senderDecisions = try container.decodeIfPresent([SenderDecision].self, forKey: .senderDecisions) ?? []
+        plugins = try container.decodeIfPresent([InstalledPlugin].self, forKey: .plugins) ?? []
     }
 
     func with(
         projects: [Project]? = nil, chats: [Chat]? = nil, inbox: [InboxItem]? = nil, promises: [Promise]? = nil,
-        sentLog: [SentRecord]? = nil, senderDecisions: [SenderDecision]? = nil
+        sentLog: [SentRecord]? = nil, senderDecisions: [SenderDecision]? = nil,
+        plugins: [InstalledPlugin]? = nil
     ) -> ChatLibrary {
         ChatLibrary(
             projects: projects ?? self.projects, chats: chats ?? self.chats, inbox: inbox ?? self.inbox,
             promises: promises ?? self.promises, sentLog: sentLog ?? self.sentLog,
-            senderDecisions: senderDecisions ?? self.senderDecisions)
+            senderDecisions: senderDecisions ?? self.senderDecisions, plugins: plugins ?? self.plugins)
     }
 
     public func chat(_ id: UUID) -> Chat? { chats.first { $0.id == id } }

@@ -5,24 +5,32 @@ cd "$(dirname "$0")/.."
 
 swift build -c release --product OrchestrAI
 swift build -c release --product OrchestrAIMailReader
+swift build -c release --product OrchestrAIPluginReader
 products="$(swift build -c release --show-bin-path)"
 app="dist/OrchestrAI.app"
-helper="$app/Contents/XPCServices/MailReader.xpc"
+helpers=(MailReader PluginReader)
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$helper/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Support/Info.plist "$app/Contents/Info.plist"
 cp Support/Logo.svg "$app/Contents/Resources/Logo.svg"
 cp Support/MenuBarIcon.svg "$app/Contents/Resources/MenuBarIcon.svg"
 cp Support/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$products/OrchestrAI" "$app/Contents/MacOS/OrchestrAI"
-cp Support/MailReader-Info.plist "$helper/Contents/Info.plist"
-cp "$products/OrchestrAIMailReader" "$helper/Contents/MacOS/OrchestrAIMailReader"
+cp -R plugins "$app/Contents/Resources/Plugins"
+for name in "${helpers[@]}"; do
+    helper="$app/Contents/XPCServices/$name.xpc"
+    mkdir -p "$helper/Contents/MacOS"
+    cp "Support/$name-Info.plist" "$helper/Contents/Info.plist"
+    cp "$products/OrchestrAI$name" "$helper/Contents/MacOS/OrchestrAI$name"
+done
 find "$products" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$app/Contents/Resources/" \;
 
 # 혼자 쓸 때는 임시 서명으로 충분하다. 다시 빌드해도 권한을 유지하려면 SIGN_IDENTITY를 지정한다.
-codesign --force --options runtime --entitlements Support/MailReader.entitlements \
-    --sign "${SIGN_IDENTITY:--}" "$helper"
+for name in "${helpers[@]}"; do
+    codesign --force --options runtime --entitlements "Support/$name.entitlements" \
+        --sign "${SIGN_IDENTITY:--}" "$app/Contents/XPCServices/$name.xpc"
+done
 codesign --force --options runtime --entitlements Support/OrchestrAI.entitlements \
     --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app"

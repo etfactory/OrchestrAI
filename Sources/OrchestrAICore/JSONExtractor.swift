@@ -79,3 +79,11 @@ extension String {
         return String(String(String.UnicodeScalarView(visible)).prefix(maxLength))
     }
 }
+
+extension Date {
+    /// 2027-01-02처럼 적은 날짜.
+    func numericDay(calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: self)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+}

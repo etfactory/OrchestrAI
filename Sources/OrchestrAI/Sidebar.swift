@@ -39,6 +39,9 @@ struct Sidebar: View {
                         }
                     }
                 }
+                SidebarRow(target: .plugins, selection: $selection) {
+                    Label("플러그인", systemImage: "puzzlepiece.extension")
+                }
 
                 sectionTitle("프로젝트", isOpen: $showsProjects) {
                     IconButton(title: "프로젝트 추가", systemImage: "plus") {
@@ -152,10 +155,6 @@ struct Sidebar: View {
     private func delete(_ chat: Chat) {
         if selection == .chat(chat.id) { selection = .newChat(projectID: nil) }
         model.removeChat(chat.id)
-    }
-
-    private func isPresented<Value>(_ item: Binding<Value?>) -> Binding<Bool> {
-        Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
     }
 }
 

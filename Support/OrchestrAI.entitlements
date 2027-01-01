@@ -4,6 +4,9 @@
 <dict>
     <!-- 네트워크 권한이 없으므로, 앱이 직접 여는 모든 연결을 macOS가 막는다. -->
     <key>com.apple.security.app-sandbox</key><true/>
+    <!-- 사용자가 직접 고른 플러그인 파일과 사진 폴더만 쓴다. 고른 폴더는 다시 실행해도 기억한다. -->
+    <key>com.apple.security.files.user-selected.read-write</key><true/>
+    <key>com.apple.security.files.bookmarks.app-scope</key><true/>
     <key>com.apple.security.personal-information.calendars</key><true/>
     <key>com.apple.security.automation.apple-events</key><true/>
     <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>

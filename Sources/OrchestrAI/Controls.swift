@@ -1,3 +1,4 @@
+import OrchestrAICore
 import SwiftUI
 
 /// 그려진 부분만이 아니라 여백까지 모두 누를 수 있게 하고, 포인터를 올리면 흐리게 한다.
@@ -59,5 +60,25 @@ extension View {
     /// 일정과 메일을 감싸는 카드 모양.
     func card() -> some View {
         padding(14).background(Theme.surface, in: .rect(cornerRadius: 14))
+    }
+}
+
+/// 값이 있는 동안 창을 띄우고, 창을 닫으면 값을 비운다.
+@MainActor
+func isPresented<Value>(_ item: Binding<Value?>) -> Binding<Bool> {
+    Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+}
+
+/// 시각 선택기는 날짜로, 설정은 자정부터 센 분으로 다룬다.
+struct MinutePicker: View {
+    let title: String
+    let calendar: Calendar
+    @Binding var minute: Int
+
+    var body: some View {
+        DatePicker(title, selection: Binding(
+            get: { calendar.date(atMinute: minute, of: .now) }, set: { minute = calendar.minuteOfDay(of: $0) }),
+            displayedComponents: .hourAndMinute)
+            .labelsHidden()
     }
 }

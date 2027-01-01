@@ -47,6 +47,10 @@ final class AppModel {
     /// 너무 많아서 읽지 못한 보낸 메일의 수.
     var skippedSentCount = 0
     let notifier = Notifier()
+    var refreshingPlugins: Set<String> = []
+    /// 마지막에 줄을 선 플러그인 읽기.
+    var pluginQueue: Task<Void, Never>?
+    let captureFolders = CaptureFolders()
     /// 메일 번호별 답장 초안.
     var replies: [String: ReplyDraft] = [:]
     private static let automaticKey = "summarizesMailAutomatically"

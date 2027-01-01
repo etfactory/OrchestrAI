@@ -56,8 +56,7 @@ struct ReplyView: View {
     }
 
     private func copy() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(reply.text, forType: .string)
+        NSPasteboard.general.copy(reply.text)
         copiedText = reply.text
         model.learnHandled(item)
     }

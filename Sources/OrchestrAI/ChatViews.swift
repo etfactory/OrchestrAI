@@ -111,10 +111,33 @@ struct ChatComposer: View {
     @Binding var draft: String
     /// 요청을 담고 있는 채팅을 전달받는다.
     let onSent: (UUID) -> Void
+    /// 입력창 위에 카드로 펼친 플러그인.
+    @State private var openPluginID: String?
+
+    private var openPlugin: InstalledPlugin? { model.activePlugins.first { $0.id == openPluginID } }
 
     var body: some View {
+        VStack(spacing: 10) {
+            if let openPlugin {
+                PluginCard(model: model, plugin: openPlugin)
+                    .overlay(alignment: .topTrailing) {
+                        IconButton(title: "카드 닫기", systemImage: "xmark") { openPluginID = nil }.padding(6)
+                    }
+            }
+            composer
+        }
+    }
+
+    private func run(_ plugin: InstalledPlugin) {
+        openPluginID = plugin.id
+        model.refreshPlugin(plugin.manifest)
+    }
+
+    private var composer: some View {
         Composer(
             text: $draft,
+            plugins: model.activePlugins,
+            onRun: run,
             isWorking: model.activity != nil,
             canCancel: chatID != nil && model.activity?.chatID == chatID,
             onSend: { if let id = model.send($0, in: chatID, projectID: projectID) { onSent(id) } },
@@ -129,6 +152,8 @@ private struct Composer: View {
     private static let sendInset: CGFloat = 5
 
     @Binding var text: String
+    let plugins: [InstalledPlugin]
+    let onRun: (InstalledPlugin) -> Void
     let isWorking: Bool
     /// 답을 기다리는 채팅에서만 중단할 수 있다.
     let canCancel: Bool
@@ -149,11 +174,19 @@ private struct Composer: View {
                 .padding(.horizontal, Self.textInset)
                 .padding(.top, 6)
             HStack {
-                Button("메일 정리", systemImage: "envelope") { onSend("오늘 온 메일 정리해줘") }
+                // 플러그인이 많으면 옆으로 밀어서 본다.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        Button("메일 정리", systemImage: "envelope") { onSend("오늘 온 메일 정리해줘") }.disabled(isWorking)
+                        ForEach(plugins) { plugin in
+                            Button(plugin.manifest.name, systemImage: "puzzlepiece.extension") { onRun(plugin) }
+                        }
+                    }
                     .foregroundStyle(Theme.accent)
                     .buttonStyle(HitAreaButtonStyle(horizontalPadding: 8))
-                    .disabled(isWorking)
-                Spacer()
+                }
+                .scrollIndicators(.hidden)
+                .fixedSize(horizontal: false, vertical: true)
                 if canCancel {
                     IconButton(title: "중지", systemImage: "stop.circle.fill", font: .title, action: onCancel)
                 } else {

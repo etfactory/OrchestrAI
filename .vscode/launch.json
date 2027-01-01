@@ -59,6 +59,26 @@
             "target": "orchestrai-eval",
             "configuration": "release",
             "preLaunchTask": "swift: Build Release orchestrai-eval"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Debug OrchestrAIPluginReader",
+            "target": "OrchestrAIPluginReader",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug OrchestrAIPluginReader"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Release OrchestrAIPluginReader",
+            "target": "OrchestrAIPluginReader",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release OrchestrAIPluginReader"
         }
     ]
 }
