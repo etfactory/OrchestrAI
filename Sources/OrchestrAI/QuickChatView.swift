@@ -18,6 +18,16 @@ struct QuickChatView: View {
             }
             .padding([.horizontal, .top], 14)
 
+            if model.waitingCount > 0 {
+                Button("확인할 메일 \(model.waitingCount)통", systemImage: "tray") {
+                    model.selection = .inbox
+                    openMainWindow()
+                }
+                .foregroundStyle(Theme.accent)
+                .buttonStyle(HitAreaButtonStyle(horizontalPadding: 14))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             if let chat = chatID.flatMap(model.library.chat) {
                 Transcript(model: model, chat: chat, maxWidth: .infinity)
             } else {
@@ -34,6 +44,9 @@ struct QuickChatView: View {
         }
         .frame(width: 380, height: 460)
         .background(Theme.background)
+        .onChange(of: model.lastMove) { _, move in
+            if let move, move.from == chatID { chatID = move.to }
+        }
         .noticeAlert(model)
         .appStyle()
     }

@@ -3,9 +3,11 @@ import AppKit
 /// The standard shortcuts (copy, paste, close, quit) only work when a main menu exists.
 @MainActor
 enum MainMenu {
-    static func make() -> NSMenu {
+    static func make(loginItem: NSMenuItem) -> NSMenu {
         let menu = NSMenu()
         add("OrchestrAI", to: menu, items: [
+            loginItem,
+            .separator(),
             NSMenuItem(title: "OrchestrAI 종료", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         ])
         add("편집", to: menu, items: [

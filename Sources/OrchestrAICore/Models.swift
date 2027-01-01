@@ -18,6 +18,10 @@ public struct EventDraft: Codable, Equatable, Sendable {
 
     public var isValid: Bool { title.nonBlank != nil && (isAllDay ? end >= start : end > start) }
 
+    func isOver(at now: Date, calendar: Calendar) -> Bool {
+        isAllDay ? end < calendar.startOfDay(for: now) : end <= now
+    }
+
     public func with(title: String? = nil, end: Date? = nil, location: String? = nil) -> EventDraft {
         EventDraft(
             title: title ?? self.title, start: start, end: end ?? self.end, isAllDay: isAllDay,
@@ -77,8 +81,15 @@ public struct MailDigestItem: Codable, Equatable, Identifiable, Sendable {
     public let status: Status
     public let summary: String
     public let action: String?
+    /// An event found in the mail. It lives here, not in its own message, so that mail text never reaches later prompts.
+    public let event: EventProposal?
+    /// The `MailDigester.version` that wrote this summary, or nil for summaries from before versions existed.
+    let version: Int?
 
-    init(id: String, sender: String, subject: String, receivedAt: Date, status: Status, summary: String, action: String?) {
+    init(
+        id: String, sender: String, subject: String, receivedAt: Date, status: Status, summary: String, action: String?,
+        event: EventProposal? = nil, version: Int? = nil
+    ) {
         self.id = id
         self.sender = sender
         self.subject = subject
@@ -86,12 +97,27 @@ public struct MailDigestItem: Codable, Equatable, Identifiable, Sendable {
         self.status = status
         self.summary = summary
         self.action = action
+        self.event = event
+        self.version = version
     }
 
-    init(mail: MailMessage, status: Status, summary: String, action: String?) {
+    init(
+        mail: MailMessage, status: Status, summary: String, action: String?, event: EventProposal? = nil, version: Int?
+    ) {
         self.init(
             id: mail.id, sender: mail.sender, subject: mail.subject, receivedAt: mail.receivedAt,
-            status: status, summary: summary, action: action)
+            status: status, summary: summary, action: action, event: event, version: version)
+    }
+
+    /// A failed summary, or one from an older version or an unreadable body, is worth another try.
+    var isReusable: Bool { version == MailDigester.version && status != .failed }
+
+    func isSameMail(as other: MailDigestItem) -> Bool { id == other.id && receivedAt == other.receivedAt }
+
+    func with(event: EventProposal?) -> MailDigestItem {
+        MailDigestItem(
+            id: id, sender: sender, subject: subject, receivedAt: receivedAt,
+            status: status, summary: summary, action: action, event: event, version: version)
     }
 }
 
@@ -114,5 +140,14 @@ public enum AgentError: LocalizedError, Equatable {
 }
 
 public protocol LanguageModel: Sendable {
-    func respond(instructions: String, prompt: String, maxTokens: Int) async throws -> String
+    /// Calls `onText` with everything written so far, each time more text arrives.
+    func respond(
+        instructions: String, prompt: String, maxTokens: Int, onText: @Sendable (String) async -> Void
+    ) async throws -> String
+}
+
+extension LanguageModel {
+    func respond(instructions: String, prompt: String, maxTokens: Int) async throws -> String {
+        try await respond(instructions: instructions, prompt: prompt, maxTokens: maxTokens) { _ in }
+    }
 }

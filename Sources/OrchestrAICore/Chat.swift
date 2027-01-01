@@ -40,18 +40,28 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
 public struct Chat: Codable, Equatable, Identifiable, Sendable {
     public static let maxTitleLength = 30
     public let id: UUID
+    /// The name the user chose, if any.
+    public let name: String?
     public let projectID: UUID?
     public let messages: [ChatMessage]
+    let filedKind: ChatKind?
 
-    public init(id: UUID = UUID(), projectID: UUID? = nil, messages: [ChatMessage] = []) {
+    public init(id: UUID = UUID(), name: String? = nil, projectID: UUID? = nil, messages: [ChatMessage] = []) {
+        self.init(id: id, name: name, projectID: projectID, messages: messages, filedKind: nil)
+    }
+
+    private init(id: UUID, name: String?, projectID: UUID?, messages: [ChatMessage], filedKind: ChatKind?) {
         self.id = id
+        self.name = name
         self.projectID = projectID
         self.messages = messages
+        self.filedKind = filedKind
     }
 
     public var updatedAt: Date { messages.last?.date ?? .distantPast }
 
     public var title: String {
+        if let title = name ?? kind?.title { return title }
         for message in messages where message.role == .user {
             guard case .text(let text) = message.content else { continue }
             let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -61,28 +71,53 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     }
 
     public func appending(_ message: ChatMessage) -> Chat {
-        Chat(id: id, projectID: projectID, messages: messages + [message])
+        with(messages: messages + [message])
     }
 
     public func replacing(_ messageID: UUID, with content: ChatMessage.Content) -> Chat {
-        Chat(id: id, projectID: projectID, messages: messages.map {
+        with(messages: messages.map {
             $0.id == messageID ? ChatMessage(id: $0.id, role: $0.role, content: content, date: $0.date) : $0
         })
     }
 
     func moved(to projectID: UUID?) -> Chat {
-        Chat(id: id, projectID: projectID, messages: messages)
+        Chat(id: id, name: name, projectID: projectID, messages: messages, filedKind: filedKind)
+    }
+
+    func renamed(to name: String) -> Chat {
+        Chat(id: id, name: name, projectID: projectID, messages: messages, filedKind: filedKind)
+    }
+
+    func with(messages: [ChatMessage]? = nil, filedKind: ChatKind? = nil) -> Chat {
+        Chat(
+            id: id, name: name, projectID: projectID, messages: messages ?? self.messages,
+            filedKind: filedKind ?? self.filedKind)
     }
 }
 
-/// Every project and chat. Each change returns a new library.
+/// Every project, chat, and summarized mail. Each change returns a new library.
 public struct ChatLibrary: Codable, Equatable, Sendable {
     public let projects: [Project]
     public let chats: [Chat]
+    /// Kept apart from the chats, so that deleting a chat does not forget what was decided.
+    public let inbox: [InboxItem]
 
-    public init(projects: [Project] = [], chats: [Chat] = []) {
+    public init(projects: [Project] = [], chats: [Chat] = [], inbox: [InboxItem] = []) {
         self.projects = projects
         self.chats = chats
+        self.inbox = inbox
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        projects = try container.decode([Project].self, forKey: .projects)
+        chats = try container.decode([Chat].self, forKey: .chats)
+        // Missing in libraries saved before the inbox existed.
+        inbox = try container.decodeIfPresent([InboxItem].self, forKey: .inbox) ?? []
+    }
+
+    func with(projects: [Project]? = nil, chats: [Chat]? = nil, inbox: [InboxItem]? = nil) -> ChatLibrary {
+        ChatLibrary(projects: projects ?? self.projects, chats: chats ?? self.chats, inbox: inbox ?? self.inbox)
     }
 
     public func chat(_ id: UUID) -> Chat? { chats.first { $0.id == id } }
@@ -92,30 +127,34 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
     }
 
     public func adding(_ project: Project) -> ChatLibrary {
-        ChatLibrary(projects: projects + [project], chats: chats)
+        with(projects: projects + [project])
     }
 
     public func renamingProject(_ id: UUID, to name: String) -> ChatLibrary {
-        ChatLibrary(projects: projects.map { $0.id == id ? Project(id: id, name: name) : $0 }, chats: chats)
+        with(projects: projects.map { $0.id == id ? Project(id: id, name: name) : $0 })
     }
 
     /// Removes the project only. Its chats stay, outside any project.
     public func removingProject(_ id: UUID) -> ChatLibrary {
-        ChatLibrary(
+        with(
             projects: projects.filter { $0.id != id },
             chats: chats.map { $0.projectID == id ? $0.moved(to: nil) : $0 })
     }
 
     public func saving(_ chat: Chat) -> ChatLibrary {
         let isKnown = chats.contains { $0.id == chat.id }
-        return ChatLibrary(projects: projects, chats: isKnown ? chats.map { $0.id == chat.id ? chat : $0 } : chats + [chat])
+        return with(chats: isKnown ? chats.map { $0.id == chat.id ? chat : $0 } : chats + [chat])
+    }
+
+    public func renamingChat(_ id: UUID, to name: String) -> ChatLibrary {
+        with(chats: chats.map { $0.id == id ? $0.renamed(to: name) : $0 })
     }
 
     public func movingChat(_ id: UUID, to projectID: UUID?) -> ChatLibrary {
-        ChatLibrary(projects: projects, chats: chats.map { $0.id == id ? $0.moved(to: projectID) : $0 })
+        with(chats: chats.map { $0.id == id ? $0.moved(to: projectID) : $0 })
     }
 
     public func removingChat(_ id: UUID) -> ChatLibrary {
-        ChatLibrary(projects: projects, chats: chats.filter { $0.id != id })
+        with(chats: chats.filter { $0.id != id })
     }
 }

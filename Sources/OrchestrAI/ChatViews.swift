@@ -4,9 +4,21 @@ import SwiftUI
 /// The message list, shared by the main window and the menu bar.
 struct Transcript: View {
     private static let endID = "end"
+    /// Mail and event chats keep growing, so only the latest part is drawn until the user asks for more.
+    private static let pageSize = 40
     let model: AppModel
     let chat: Chat
     let maxWidth: CGFloat
+    @State private var visibleCount = Self.pageSize
+
+    private var messages: [ChatMessage] { chat.messages.suffix(visibleCount) + (activity?.partial.map { [$0] } ?? []) }
+
+    /// The first message of each day gets a date above it.
+    private var dayStarts: Set<UUID> {
+        let calendar = Calendar.current
+        let isNewDay = zip(messages, messages.dropFirst()).filter { !calendar.isDate($0.date, inSameDayAs: $1.date) }
+        return Set(isNewDay.map(\.1.id) + messages.prefix(1).map(\.id))
+    }
 
     private var activity: AppModel.Activity? {
         model.activity.flatMap { $0.chatID == chat.id ? $0 : nil }
@@ -16,7 +28,22 @@ struct Transcript: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    ForEach(chat.messages) { MessageRow(model: model, chatID: chat.id, message: $0) }
+                    if chat.messages.count > visibleCount {
+                        Button("이전 내용 보기") { visibleCount += Self.pageSize }
+                            .buttonStyle(HitAreaButtonStyle())
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                    }
+                    let dayStarts = dayStarts
+                    ForEach(messages) { message in
+                        if dayStarts.contains(message.id) {
+                            Text(message.date.formatted(.dateTime.month().day().weekday()))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                        }
+                        MessageRow(
+                            model: model, chatID: chat.id, message: message, isLive: message.id == activity?.partial?.id)
+                    }
                     if let activity { ActivityRow(status: activity.status) }
                     Color.clear.frame(height: 1).id(Self.endID)
                 }
@@ -45,6 +72,8 @@ private struct MessageRow: View {
     let model: AppModel
     let chatID: UUID
     let message: ChatMessage
+    /// Still being written.
+    let isLive: Bool
 
     var body: some View {
         content.frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
@@ -60,18 +89,13 @@ private struct MessageRow: View {
                 .padding(.leading, 40)
         case .text(let text):
             Text(text).textSelection(.enabled)
-        case .event(let draft, .pending):
-            EventCard(
-                draft: Binding(
-                    get: { draft },
-                    set: { model.edit($0, messageID: message.id, chatID: chatID) }),
-                isSaving: model.savingEvents.contains(message.id),
-                onSave: { model.saveEvent(messageID: message.id, chatID: chatID) },
-                onDismiss: { model.dismissEvent(messageID: message.id, chatID: chatID) })
         case .event(let draft, let status):
-            EventSummary(draft: draft, status: status)
+            EventView(
+                model: model, location: EventLocation(chatID: chatID, messageID: message.id),
+                event: EventProposal(draft: draft, status: status))
         case .digest(let items, let totalCount):
-            DigestCard(items: items, totalCount: totalCount)
+            DigestCard(
+                model: model, chatID: chatID, messageID: message.id, items: items, totalCount: totalCount, isLive: isLive)
         case .failure(let text):
             Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.red).textSelection(.enabled)
         }

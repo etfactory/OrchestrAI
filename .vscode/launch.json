@@ -1,0 +1,64 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Debug OrchestrAI",
+            "target": "OrchestrAI",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug OrchestrAI"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Release OrchestrAI",
+            "target": "OrchestrAI",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release OrchestrAI"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Debug OrchestrAIMailReader",
+            "target": "OrchestrAIMailReader",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug OrchestrAIMailReader"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Release OrchestrAIMailReader",
+            "target": "OrchestrAIMailReader",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release OrchestrAIMailReader"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Debug orchestrai-eval",
+            "target": "orchestrai-eval",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug orchestrai-eval"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Release orchestrai-eval",
+            "target": "orchestrai-eval",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release orchestrai-eval"
+        }
+    ]
+}
