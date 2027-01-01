@@ -1,0 +1,5 @@
+.build/
+.derived/
+dist/
+.DS_Store
+*.xcodeproj
