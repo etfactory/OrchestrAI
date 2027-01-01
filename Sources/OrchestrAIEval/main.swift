@@ -2,8 +2,8 @@ import Foundation
 import OrchestrAICore
 import OrchestrAILLM
 
-// Runs Korean requests through the real model. Saves nothing and reads no personal data.
-// Pass "requests" or "mails" to run only that part.
+// 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
+// "requests"나 "mails"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 let now = Date()
@@ -36,11 +36,11 @@ func measure<Value>(_ label: String, _ work: () async throws -> Value) async {
 }
 
 func eventText(_ draft: EventDraft) -> String {
-    let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "ko_KR"))
+    let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .korean)
     return "일정 | \(draft.title) | \(draft.start.formatted(style)) ~ \(draft.end.formatted(style)) | 종일 \(draft.isAllDay) | \(draft.location ?? "-")"
 }
 
-/// Prints how long the user waits before the first part of an answer appears.
+/// 답의 첫 부분이 나타날 때까지 사용자가 기다리는 시간을 출력한다.
 actor FirstResult {
     private let start = ContinuousClock.now
     private var isShown = false

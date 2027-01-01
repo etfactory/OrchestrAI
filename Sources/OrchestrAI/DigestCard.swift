@@ -28,8 +28,7 @@ struct DigestCard: View {
                 }
             }
         }
-        .padding(14)
-        .background(Theme.surface, in: .rect(cornerRadius: 14))
+        .card()
     }
 }
 
@@ -61,12 +60,12 @@ struct DigestRow: View {
     }
 }
 
-/// An event found in a mail. It stays one line until the user opens it, so a digest remains easy to scan.
+/// 메일에서 찾은 일정. 펼치기 전에는 한 줄로 두어 요약을 훑어보기 쉽게 한다.
 private struct MailEventRow: View {
     let model: AppModel
     let location: EventLocation
     let event: EventProposal
-    /// Rows still move while mail is being summarized, so nothing can be opened or saved by a misplaced click.
+    /// 메일을 요약하는 동안은 줄이 움직이므로, 잘못 눌러 열거나 저장하지 않도록 막는다.
     let isLive: Bool
     @State private var isOpen = false
 

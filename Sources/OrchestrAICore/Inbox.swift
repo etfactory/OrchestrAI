@@ -1,18 +1,19 @@
 import Foundation
 
-/// A summarized mail waiting for the user's decision, or already decided.
+/// 사용자의 결정을 기다리거나 이미 결정한 메일 요약.
 public struct InboxItem: Codable, Equatable, Identifiable, Sendable {
-    /// Some mail never gets readable, so the model does not try forever.
+    /// 끝내 읽히지 않는 메일도 있으므로, 모델이 무한히 시도하지 않게 한다.
     static let maxAttempts = 3
+    fileprivate static let day: TimeInterval = 24 * 60 * 60
 
     public let mail: MailDigestItem
-    /// The user marked the mail as done.
+    /// 사용자가 확인했다고 표시한 메일.
     public let isDone: Bool
     let attempts: Int
 
     public var id: String { mail.id }
 
-    /// An event the user can still add.
+    /// 아직 추가할 수 있는 일정.
     public func openEvent(at now: Date, calendar: Calendar) -> EventProposal? {
         guard let event = mail.event, event.status == .pending, !event.draft.isOver(at: now, calendar: calendar)
         else { return nil }
@@ -24,16 +25,18 @@ public struct InboxItem: Codable, Equatable, Identifiable, Sendable {
         return openEvent(at: now, calendar: calendar) != nil || needsReading
     }
 
-    /// Deciding about the event settles the whole mail.
+    /// 일정에 대해 결정하면 그 메일 전체를 처리한 것으로 본다.
     public var isDecided: Bool { isDone || (mail.event.map { $0.status != .pending } ?? false) }
     fileprivate var needsReading: Bool { mail.status == .high || mail.status == .failed }
-    /// Mail that already has an event is left alone: the user may have corrected it.
+    /// 이미 일정이 있는 메일은 건드리지 않는다. 사용자가 고쳤을 수 있다.
     fileprivate var needsRetry: Bool { !isDecided && !mail.isReusable && mail.event == nil }
 
     fileprivate func mayStillMatter(at now: Date) -> Bool {
-        guard !isDecided else { return false }
-        // An all-day event ends at the start of its last day, so it gets one more day.
-        return needsReading || (mail.event.map { $0.draft.end + 24 * 60 * 60 > now } ?? false)
+        if !isDecided, needsReading { return true }
+        // 저장한 일정은 브리핑에 계속 필요하다. 종일 일정의 끝은 마지막 날이 시작하는 시각이므로
+        // 하루를 더 준다.
+        guard let event = mail.event, event.status != .dismissed else { return false }
+        return event.draft.end + Self.day > now
     }
 
     fileprivate func with(mail: MailDigestItem? = nil, isDone: Bool? = nil, attempts: Int? = nil) -> InboxItem {
@@ -42,11 +45,11 @@ public struct InboxItem: Codable, Equatable, Identifiable, Sendable {
 }
 
 extension ChatLibrary {
-    /// How long settled mail is remembered. Mail is only read for a day, so this is plenty to avoid repeats.
-    private static let memory: TimeInterval = 7 * 24 * 60 * 60
+    /// 처리한 메일을 기억하는 기간. 메일은 최근 하루치만 읽으므로 중복을 막기에 충분하다.
+    private static let memory: TimeInterval = 7 * InboxItem.day
 
-    /// Adds new summaries at the end, so that nothing already on screen moves.
-    /// Mail that is already there keeps the user's edits and decisions.
+    /// 새 요약을 끝에 붙여, 화면에 이미 있는 것이 움직이지 않게 한다.
+    /// 이미 있는 메일은 사용자의 수정과 결정을 유지한다.
     public func receiving(_ mails: [MailDigestItem], now: Date) -> ChatLibrary {
         let received = carryingOverEvents(to: mails).reduce(inbox) { inbox, mail in
             guard let known = inbox.first(where: { $0.id == mail.id }) else {
@@ -68,9 +71,9 @@ extension ChatLibrary {
         with(inbox: inbox.map { $0.id == id ? $0.with(isDone: true) : $0 })
     }
 
-    /// Whether automatic work should spend the model on this mail.
+    /// 자동 처리에서 이 메일에 모델을 쓸 필요가 있는지 여부.
     public func needsSummary(_ mail: MailMessage) -> Bool {
-        guard let known = inbox.first(where: { $0.id == mail.id && $0.mail.receivedAt == mail.receivedAt }) else { return true }
+        guard let known = inbox.first(where: { $0.mail.isSameMail(as: mail) }) else { return true }
         return known.needsRetry && known.attempts < InboxItem.maxAttempts
     }
 

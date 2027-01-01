@@ -2,7 +2,7 @@ import Foundation
 import MLXLMCommon
 import Tokenizers
 
-/// Loads the tokenizer from the model folder. It has no download path.
+/// 모델 폴더에서 토크나이저를 불러온다. 내려받는 기능은 없다.
 struct LocalTokenizerLoader: MLXLMCommon.TokenizerLoader {
     func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
         TokenizerAdapter(upstream: try await AutoTokenizer.from(modelFolder: directory))

@@ -4,7 +4,7 @@ import Testing
 
 struct PromptTests {
     @Test func intentPromptListsDatesWithWeekLabels() {
-        // 2027-01-02 is a Saturday, so Monday the 4th belongs to next week.
+        // 2027-01-02는 토요일이므로 4일 월요일은 다음 주에 속한다.
         let text = Prompts.intent(now: Fixture.date(2027, 1, 2, 9, 5), calendar: Fixture.calendar)
         #expect(text.contains("2027-01-02 (토) 오늘, 이번 주"))
         #expect(text.contains("2027-01-03 (일) 내일, 이번 주"))
@@ -12,7 +12,7 @@ struct PromptTests {
         #expect(text.contains("2027-01-11 (월) 다다음 주"))
     }
 
-    /// The engine reads identical instructions once, so anything that changes by the minute belongs in the prompt.
+    /// 엔진은 똑같은 지시문을 한 번만 읽으므로, 분마다 바뀌는 것은 프롬프트에 넣어야 한다.
     @Test func instructionsStayTheSameThroughoutTheDay() {
         let (morning, evening) = (Fixture.date(2027, 1, 2, 9, 5), Fixture.date(2027, 1, 2, 21, 40))
         let calendar = Fixture.calendar

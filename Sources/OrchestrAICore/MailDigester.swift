@@ -1,7 +1,7 @@
 import Foundation
 
-/// Summarizes mail one message at a time. Its output is displayed or offered as an event draft
-/// that the user must confirm, so text inside a mail cannot trigger an action.
+/// 메일을 한 통씩 요약한다. 결과는 화면에 보이거나 사용자가 확인해야 하는 일정 초안이 될 뿐이므로,
+/// 메일 속의 글이 어떤 동작도 일으킬 수 없다.
 public struct MailDigester: Sendable {
     private struct Payload: Decodable {
         let importance: String
@@ -16,12 +16,12 @@ public struct MailDigester: Sendable {
             importance = try container.decode(String.self, forKey: .importance)
             summary = try container.decode(String.self, forKey: .summary)
             action = try container.decodeIfPresent(String.self, forKey: .action)
-            // A malformed event must not cost the user the summary.
+            // 일정 형식이 잘못되었다고 요약까지 잃으면 안 된다.
             event = try? container.decodeIfPresent(EventPayload.self, forKey: .event)
         }
     }
 
-    /// Raise this when the prompt or the saved fields change, so that older summaries are written again.
+    /// 프롬프트나 저장 항목을 바꾸면 이 값을 올린다. 그러면 예전 요약을 다시 쓴다.
     static let version = 1
     private static let maxTokens = 400
     static let maxEventTextLength = 100
@@ -33,8 +33,8 @@ public struct MailDigester: Sendable {
         self.calendar = calendar
     }
 
-    /// Summarizes the mail that `known` does not cover yet.
-    /// Calls `onUpdate` with every finished summary, most important first, each time there is a new one.
+    /// `known`에 아직 없는 메일을 요약한다.
+    /// 새 요약이 나올 때마다, 끝난 요약 전체를 중요한 순서로 `onUpdate`에 전달한다.
     public func digest(
         _ mails: [MailMessage],
         reusing known: [MailDigestItem] = [],
@@ -61,9 +61,7 @@ public struct MailDigester: Sendable {
     }
 
     private func reusableItem(for mail: MailMessage, in known: [MailDigestItem], now: Date) -> MailDigestItem? {
-        let item = known.last {
-            $0.id == mail.id && $0.receivedAt == mail.receivedAt && $0.isReusable
-        }
+        let item = known.last { $0.isSameMail(as: mail) && $0.isReusable }
         guard let item, let event = item.event, event.status == .pending, event.draft.isOver(at: now, calendar: calendar)
         else { return item }
         return item.with(event: nil)
@@ -79,12 +77,12 @@ public struct MailDigester: Sendable {
         let status = ["high": .high, "low": .low][payload.importance] ?? MailDigestItem.Status.normal
         let action = payload.action?.modelValue
         let event = payload.event.flatMap { upcomingEvent(from: $0, now: now) }
-        // Mail may not have downloaded the body yet. Without a version, the next digest reads it again.
+        // Mail이 본문을 아직 받지 못했을 수 있다. 버전을 비워 두면 다음 요약 때 다시 읽는다.
         let version = mail.body.nonBlank == nil ? nil : Self.version
         return MailDigestItem(mail: mail, status: status, summary: summary, action: action, event: event, version: version)
     }
 
-    /// Nil when the date cannot be read or has passed. The summary still tells the user about the mail.
+    /// 날짜를 읽을 수 없거나 이미 지났으면 nil. 그래도 요약은 사용자에게 보인다.
     private func upcomingEvent(from payload: EventPayload, now: Date) -> EventProposal? {
         guard let parsed = try? EventParser(calendar: calendar).draft(from: payload) else { return nil }
         let draft = parsed.with(

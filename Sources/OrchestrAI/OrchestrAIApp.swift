@@ -19,6 +19,11 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        model.notifier.onOpen = { [weak self] in
+            self?.model.quickTab = .inbox
+            self?.showPopover()
+        }
+        model.notifier.start()
         let isLoginLaunch = LoginItem.launchedApp
         NSApp.mainMenu = MainMenu.make(loginItem: loginItem.makeMenuItem())
         popover.contentViewController = NSHostingController(
@@ -42,8 +47,9 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         loginItem.setUp()
         showWaitingCount()
         model.startAutomation()
-        // At login only the menu bar icon appears.
-        if !isLoginLaunch { showMainWindow() }
+        // 로그인할 때는 메뉴 막대 아이콘만, 알림을 눌러 실행했을 때는 작은 창만 나타난다.
+        let isAlertLaunch = notification.userInfo?[NSApplication.launchUserNotificationUserInfoKey] != nil
+        if !isLoginLaunch, !isAlertLaunch { showMainWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -51,7 +57,7 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return false
     }
 
-    /// Without the main window, OrchestrAI lives only in the menu bar.
+    /// 메인 창이 없으면 OrchestrAI는 메뉴 막대에만 있다.
     func windowWillClose(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
     }
@@ -66,7 +72,7 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        // The style is final before any content exists, so layout and clicks share one origin.
+        // 내용을 넣기 전에 창 모양을 확정해, 배치와 클릭이 같은 기준점을 쓰게 한다.
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -83,7 +89,7 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return window
     }
 
-    /// Shows the number of waiting mails next to the icon, and again after every change.
+    /// 기다리는 메일 수를 아이콘 옆에 보여 주고, 바뀔 때마다 다시 그린다.
     private func showWaitingCount() {
         let count = withObservationTracking {
             model.waitingCount
@@ -94,7 +100,7 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         statusItem?.button?.imagePosition = count > 0 ? .imageLeading : .imageOnly
     }
 
-    /// The letters of the app icon. As a template, macOS colors them to suit the menu bar.
+    /// 앱 아이콘의 글자 부분. 템플릿 이미지라서 macOS가 메뉴 막대에 맞는 색을 입힌다.
     private static func menuBarIcon() -> NSImage? {
         guard let file = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg"),
             let image = NSImage(contentsOf: file), image.size.height > 0
@@ -105,7 +111,7 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return image
     }
 
-    /// A left click opens the small chat, a right click the main window.
+    /// 왼쪽 클릭은 작은 창을, 오른쪽 클릭은 메인 창을 연다.
     @objc private func clickStatusItem() {
         let event = NSApp.currentEvent
         let isRightClick = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
@@ -113,8 +119,12 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func togglePopover() {
-        guard !popover.isShown else { return popover.performClose(nil) }
-        guard let button = statusItem?.button else { return }
+        popover.isShown ? popover.performClose(nil) : showPopover()
+    }
+
+    private func showPopover() {
+        guard !popover.isShown, let button = statusItem?.button else { return }
+        model.quickOpenCount += 1
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()

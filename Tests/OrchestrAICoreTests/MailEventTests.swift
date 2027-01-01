@@ -62,9 +62,7 @@ struct MailEventLibraryTests {
         title: "면접", start: Fixture.date(2027, 1, 6, 14), end: Fixture.date(2027, 1, 6, 15), isAllDay: false, location: nil)
 
     private func item(_ id: String, _ status: EventStatus?) -> MailDigestItem {
-        MailDigestItem(
-            id: id, sender: "a@example.com", subject: "제목", receivedAt: Fixture.date(2027, 1, 2), status: .high,
-            summary: "요약", action: nil, event: status.map { EventProposal(draft: draft, status: $0) })
+        Fixture.digestItem(id, event: status.map { EventProposal(draft: draft, status: $0) })
     }
 
     private func library(_ content: ChatMessage.Content) -> (ChatLibrary, chatID: UUID, messageID: UUID) {

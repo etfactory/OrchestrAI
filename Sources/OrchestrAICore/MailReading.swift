@@ -1,8 +1,8 @@
 import Foundation
 
-/// How the app talks to its mail helper.
+/// 앱이 메일 도우미와 대화하는 방법.
 @objc public protocol MailReading {
-    /// Replies with the mail as JSON, or with a description of what went wrong.
+    /// 메일을 JSON으로 답하거나, 무엇이 잘못되었는지 설명한다.
     func readRecentMail(reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 

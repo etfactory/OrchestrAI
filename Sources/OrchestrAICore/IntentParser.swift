@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the model chose to do, before any reply is written.
+/// 답을 쓰기 전에 모델이 고른 할 일.
 enum ParsedIntent: Equatable {
     case addEvent(EventDraft)
     case summarizeMail

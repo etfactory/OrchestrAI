@@ -10,7 +10,7 @@ public enum ChatStoreError: LocalizedError {
     }
 }
 
-/// Keeps the library in one local JSON file.
+/// 전체 내용을 이 Mac의 JSON 파일 하나에 보관한다.
 public struct ChatStore: Sendable {
     private let file: URL
 
@@ -24,7 +24,7 @@ public struct ChatStore: Sendable {
         do {
             return try JSONDecoder().decode(ChatLibrary.self, from: data)
         } catch {
-            // Move it aside so that the next save cannot overwrite it.
+            // 다음에 저장할 때 덮어쓰지 않도록 따로 옮겨 둔다.
             let backup = file.deletingLastPathComponent().appending(path: "library-\(UUID().uuidString).backup.json")
             try FileManager.default.moveItem(at: file, to: backup)
             throw ChatStoreError.unreadable(backup: backup.lastPathComponent)

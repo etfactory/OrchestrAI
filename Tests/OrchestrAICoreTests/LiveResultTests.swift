@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import OrchestrAICore
 
-/// Collects what was shown while the work was still going on.
+/// 작업이 진행되는 동안 화면에 보인 내용을 모은다.
 private actor Recorder<Value: Sendable> {
     private(set) var values: [Value] = []
     func add(_ value: Value) { values += [value] }
@@ -27,7 +27,7 @@ struct LiveDigestTests {
     private func known(
         _ id: String, status: MailDigestItem.Status = .normal, version: Int? = MailDigester.version, event: EventProposal? = nil
     ) -> MailDigestItem {
-        MailDigestItem(mail: Fixture.mail(id: id), status: status, summary: "이전 요약", action: nil, event: event, version: version)
+        Fixture.digestItem(id, status, event: event, summary: "이전 요약", version: version)
     }
 
     private func digest(

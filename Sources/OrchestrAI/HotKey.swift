@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 import Foundation
 
-/// Option+Space, available system-wide without the Accessibility permission.
+/// Option+Space 단축키. 손쉬운 사용 권한 없이 어느 앱에서나 쓸 수 있다.
 @MainActor
 final class HotKey {
     private static let signature: OSType = 0x4F52_4348  // "ORCH"
@@ -11,7 +11,7 @@ final class HotKey {
         self.action = action
     }
 
-    /// Returns false when the shortcut is already taken. The object must outlive the app.
+    /// 다른 앱이 이미 쓰는 단축키면 false를 돌려준다. 이 객체는 앱이 끝날 때까지 남아 있어야 한다.
     func register() -> Bool {
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let handler: EventHandlerUPP = { _, _, context in

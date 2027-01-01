@@ -1,9 +1,9 @@
 import OrchestrAICore
 
-/// Reads the newest inbox mail of the last day.
+/// 최근 하루 동안 받은 편지함에 온 메일을 읽는다.
 ///
-/// macOS permission for Mail covers everything Mail can do, so reading only is a promise kept by this
-/// script. Keep it constant: never build it from user, model, or mail text.
+/// macOS의 Mail 권한은 Mail이 할 수 있는 모든 일을 허용하므로, 읽기만 한다는 약속은 이 스크립트가
+/// 지킨다. 내용을 고정해 두고, 사용자나 모델, 메일의 글로 만들지 않는다.
 enum MailScript {
     private static let maxMessages = 20
 

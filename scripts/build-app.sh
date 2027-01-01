@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/OrchestrAI.app. Needs Xcode with the Metal Toolchain component.
+# dist/OrchestrAI.app을 만든다. Metal Toolchain이 설치된 Xcode가 필요하다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,7 +20,7 @@ cp Support/MailReader-Info.plist "$helper/Contents/Info.plist"
 cp "$products/OrchestrAIMailReader" "$helper/Contents/MacOS/OrchestrAIMailReader"
 find "$products" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$app/Contents/Resources/" \;
 
-# An ad hoc signature is enough for personal use. Set SIGN_IDENTITY to keep permissions across rebuilds.
+# 혼자 쓸 때는 임시 서명으로 충분하다. 다시 빌드해도 권한을 유지하려면 SIGN_IDENTITY를 지정한다.
 codesign --force --options runtime --entitlements Support/MailReader.entitlements \
     --sign "${SIGN_IDENTITY:--}" "$helper"
 codesign --force --options runtime --entitlements Support/OrchestrAI.entitlements \

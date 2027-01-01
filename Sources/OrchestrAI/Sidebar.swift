@@ -8,7 +8,7 @@ struct Sidebar: View {
         case renameChat(Chat)
     }
 
-    /// Keeps long names clear of the "…" button.
+    /// 긴 이름이 "…" 버튼과 겹치지 않게 한다.
     private static let menuSpace: CGFloat = 30
 
     let model: AppModel
@@ -20,7 +20,7 @@ struct Sidebar: View {
     @AppStorage("showsChats") private var showsChats = true
 
     var body: some View {
-        // Drawn by hand: the system list adds its own disclosure arrows.
+        // 직접 그린다. 시스템 목록은 펼침 화살표를 따로 붙이기 때문이다.
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 LogoView(height: 30)
@@ -70,7 +70,7 @@ struct Sidebar: View {
         }
     }
 
-    /// The arrow sits right after the title. Clicking either one shows or hides the section.
+    /// 화살표는 제목 바로 뒤에 둔다. 어느 쪽을 눌러도 구역을 펼치거나 접는다.
     private func sectionTitle(
         _ title: String, isOpen: Binding<Bool>, @ViewBuilder accessory: () -> some View
     ) -> some View {
@@ -93,7 +93,7 @@ struct Sidebar: View {
         .padding(.top, 10)
     }
 
-    /// Clicking the project name shows or hides its chats.
+    /// 프로젝트 이름을 누르면 그 안의 채팅을 펼치거나 접는다.
     @ViewBuilder private func projectRows(_ project: Project) -> some View {
         let isOpen = !closedProjects.contains(project.id)
         Button {
@@ -159,14 +159,14 @@ struct Sidebar: View {
     }
 }
 
-/// A row that dims on hover. The open chat gets a quiet gray highlight in place of the system's blue one.
+/// 포인터를 올리면 흐려지는 줄. 열린 채팅은 시스템의 파란색 대신 차분한 회색으로 표시한다.
 private struct SidebarRow<Content: View>: View {
     let target: MainView.Selection
     @Binding var selection: MainView.Selection?
     @ViewBuilder let content: Content
 
     private var isSelected: Bool { selection == target }
-    /// The start screen speaks for itself, so the top "새 채팅" row stays plain.
+    /// 시작 화면만 봐도 알 수 있으므로, 맨 위 "새 채팅" 줄은 강조하지 않는다.
     private var isHighlighted: Bool { isSelected && target != .newChat(projectID: nil) }
 
     var body: some View {
@@ -182,7 +182,7 @@ private struct SidebarRow<Content: View>: View {
     }
 }
 
-/// Shows a small "…" button at the end of a row while the pointer is over it. Right-clicking opens the same menu.
+/// 포인터를 올린 줄의 끝에 작은 "…" 버튼을 보여 준다. 오른쪽 클릭으로도 같은 메뉴가 열린다.
 private struct RowMenu<Items: View>: ViewModifier {
     @ViewBuilder let items: Items
     @State private var isHovered = false
@@ -200,7 +200,7 @@ private struct RowMenu<Items: View>: ViewModifier {
                 .fixedSize()
                 .foregroundStyle(.secondary)
                 .padding(.trailing, 6)
-                // Hidden, not removed: removing it would close a menu that is still open.
+                // 없애지 않고 숨기기만 한다. 없애면 열려 있는 메뉴까지 닫힌다.
                 .opacity(isHovered ? 1 : 0)
                 .help("이름 바꾸기 또는 삭제")
                 .accessibilityLabel("더 보기")

@@ -1,6 +1,6 @@
 import Foundation
 
-/// An event draft together with what the user decided about it.
+/// 일정 초안과 그에 대한 사용자의 결정.
 public struct EventProposal: Codable, Equatable, Sendable {
     public let draft: EventDraft
     public let status: EventStatus
@@ -11,7 +11,7 @@ public struct EventProposal: Codable, Equatable, Sendable {
     }
 }
 
-/// Where a proposed event is shown: a message of its own, one mail inside a digest, or the inbox.
+/// 제안된 일정이 보이는 곳. 독립된 메시지, 요약 속의 메일 한 통, 또는 승인함이다.
 public struct EventLocation: Hashable, Sendable {
     enum Place: Hashable, Sendable {
         case message(chatID: UUID, messageID: UUID)
@@ -33,14 +33,18 @@ public struct EventLocation: Hashable, Sendable {
 }
 
 extension ChatMessage.Content {
+    /// 메일 요약 메시지에 담긴 항목. 다른 메시지면 비어 있다.
+    var digestItems: [MailDigestItem] {
+        guard case .digest(let items, _) = self else { return [] }
+        return items
+    }
+
     func event(mailID: String?) -> EventProposal? {
         switch self {
         case .event(let draft, let status) where mailID == nil:
             EventProposal(draft: draft, status: status)
-        case .digest(let items, _):
-            items.first { $0.id == mailID }?.event
         default:
-            nil
+            digestItems.first { $0.id == mailID }?.event
         }
     }
 
@@ -64,14 +68,13 @@ extension ChatLibrary {
         }
     }
 
-    /// The mail an event came from, or nil for an event the user typed.
+    /// 일정을 찾은 메일. 사용자가 직접 입력한 일정이면 nil.
     public func mail(at location: EventLocation) -> MailDigestItem? {
         switch location.place {
         case .inbox:
             return inbox.first { $0.id == location.mailID }?.mail
         case .message:
-            guard case .digest(let items, _) = message(at: location)?.content else { return nil }
-            return items.first { $0.id == location.mailID }
+            return message(at: location)?.content.digestItems.first { $0.id == location.mailID }
         }
     }
 
@@ -92,8 +95,8 @@ extension ChatLibrary {
         }
     }
 
-    /// Applies an edit or decision to every other copy of the same mail. The copies never disagree,
-    /// and an event cannot be saved twice.
+    /// 수정이나 결정을 같은 메일의 다른 사본에도 모두 적용한다. 그래서 사본끼리 어긋나지 않고
+    /// 같은 일정을 두 번 저장할 수 없다.
     public func settlingEvents(of mail: MailDigestItem, with event: EventProposal) -> ChatLibrary {
         func settle(_ item: MailDigestItem) -> MailDigestItem {
             item.isSameMail(as: mail) && item.event?.status == .pending ? item.with(event: event) : item
@@ -110,21 +113,19 @@ extension ChatLibrary {
         return isOpenInInbox ? updated.replacingInboxEvent(of: mail.id, with: event) : updated
     }
 
-    /// Every mail summary in every chat, oldest first, and then the inbox.
+    /// 모든 채팅의 메일 요약을 오래된 순서로 놓고, 그 뒤에 승인함을 붙인 목록.
     public var digestedMail: [MailDigestItem] {
-        chats.flatMap(\.messages).sorted { $0.date < $1.date }.flatMap { message -> [MailDigestItem] in
-            guard case .digest(let items, _) = message.content else { return [] }
-            return items
-        } + inbox.map(\.mail)
+        chats.flatMap(\.messages).sorted { $0.date < $1.date }.flatMap(\.content.digestItems)
+            + inbox.map(\.mail)
     }
 
-    /// Keeps earlier decisions and edits when the same mail is summarized again.
+    /// 같은 메일을 다시 요약해도 이전의 결정과 수정을 유지한다.
     public func carryingOverEvents(to items: [MailDigestItem]) -> [MailDigestItem] {
         let digested = digestedMail
         return items.map { item in
             let earlier = digested.filter { $0.isSameMail(as: item) }.compactMap(\.event)
             let decided = earlier.first { $0.status == .saved } ?? earlier.first { $0.status == .dismissed }
-            // An open event is only kept while the new summary still offers one.
+            // 결정하지 않은 일정은 새 요약에도 일정이 있을 때만 남긴다.
             let known = decided ?? (item.event == nil ? nil : earlier.last)
             return known.map(item.with(event:)) ?? item
         }

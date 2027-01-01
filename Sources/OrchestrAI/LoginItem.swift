@@ -2,11 +2,11 @@ import AppKit
 import OSLog
 import ServiceManagement
 
-/// Starts OrchestrAI with the Mac, so that the menu bar icon is always there.
+/// 메뉴 막대 아이콘이 늘 있도록 Mac과 함께 OrchestrAI를 시작한다.
 @MainActor
 final class LoginItem: NSObject, NSMenuItemValidation {
     private static let wasSetUpKey = "loginItemWasSetUp"
-    /// The copy of the app that was registered, or "" after the user turned it off.
+    /// 등록된 앱의 위치. 사용자가 끈 뒤에는 "".
     private static let pathKey = "loginItemPath"
     private static let logger = Logger(subsystem: "local.orchestrai.app", category: "LoginItem")
     private let onProblem: (String) -> Void
@@ -15,7 +15,7 @@ final class LoginItem: NSObject, NSMenuItemValidation {
         self.onProblem = onProblem
     }
 
-    /// True when macOS opened the app at login and the user did not ask for a window.
+    /// 로그인할 때 macOS가 앱을 열었고 사용자가 창을 요청하지 않았으면 true.
     static var launchedApp: Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent,
             event.eventID == AEEventID(kAEOpenApplication)
@@ -24,10 +24,10 @@ final class LoginItem: NSObject, NSMenuItemValidation {
             == OSType(keyAELaunchedAsLogInItem)
     }
 
-    /// Turns it on once. After that the user's choice stands, including one made in System Settings.
+    /// 처음 한 번만 켠다. 그 뒤에는 시스템 설정에서 바꾼 것을 포함해 사용자의 선택을 따른다.
     ///
-    /// macOS remembers the copy that registered first, such as a build folder, and reports it as not enabled
-    /// to every other copy. So the copy in the Applications folder takes over once, whatever the status says.
+    /// macOS는 빌드 폴더의 앱처럼 처음 등록한 앱을 기억하고, 다른 위치의 앱에는 꺼져 있다고 알린다.
+    /// 그래서 응용 프로그램 폴더의 앱은 상태와 관계없이 등록을 한 번 넘겨받는다.
     func setUp() {
         let path = Bundle.main.bundlePath
         let registeredPath = UserDefaults.standard.string(forKey: Self.pathKey)
@@ -40,7 +40,7 @@ final class LoginItem: NSObject, NSMenuItemValidation {
             do {
                 try await SMAppService.mainApp.unregister()
             } catch {
-                // Expected when nothing was registered yet.
+                // 아직 등록한 적이 없으면 정상적으로 생기는 오류다.
                 Self.logger.notice("unregister: \(error.localizedDescription)")
             }
             turnOn()
@@ -74,7 +74,7 @@ final class LoginItem: NSObject, NSMenuItemValidation {
         } catch where SMAppService.mainApp.status != .requiresApproval {
             return onProblem("자동 실행을 켜지 못했습니다. \(error.localizedDescription)")
         } catch {
-            // Waiting for the user's approval, handled below.
+            // 사용자의 허용을 기다리는 상태이며, 아래에서 처리한다.
         }
         UserDefaults.standard.set(Bundle.main.bundlePath, forKey: Self.pathKey)
         Self.logger.notice("registered, status \(SMAppService.mainApp.status.rawValue)")

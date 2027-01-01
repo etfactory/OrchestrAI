@@ -40,7 +40,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
 public struct Chat: Codable, Equatable, Identifiable, Sendable {
     public static let maxTitleLength = 30
     public let id: UUID
-    /// The name the user chose, if any.
+    /// 사용자가 정한 이름. 없으면 nil.
     public let name: String?
     public let projectID: UUID?
     public let messages: [ChatMessage]
@@ -81,25 +81,24 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     }
 
     func moved(to projectID: UUID?) -> Chat {
-        Chat(id: id, name: name, projectID: projectID, messages: messages, filedKind: filedKind)
+        with(projectID: .some(projectID))
     }
 
-    func renamed(to name: String) -> Chat {
-        Chat(id: id, name: name, projectID: projectID, messages: messages, filedKind: filedKind)
-    }
-
-    func with(messages: [ChatMessage]? = nil, filedKind: ChatKind? = nil) -> Chat {
+    /// 프로젝트가 이중 옵셔널인 이유는 nil도 "프로젝트 없음"이라는 실제 값이기 때문이다.
+    func with(
+        name: String? = nil, projectID: UUID?? = nil, messages: [ChatMessage]? = nil, filedKind: ChatKind? = nil
+    ) -> Chat {
         Chat(
-            id: id, name: name, projectID: projectID, messages: messages ?? self.messages,
+            id: id, name: name ?? self.name, projectID: projectID ?? self.projectID, messages: messages ?? self.messages,
             filedKind: filedKind ?? self.filedKind)
     }
 }
 
-/// Every project, chat, and summarized mail. Each change returns a new library.
+/// 모든 프로젝트와 채팅, 요약한 메일. 바꿀 때마다 새 값을 돌려준다.
 public struct ChatLibrary: Codable, Equatable, Sendable {
     public let projects: [Project]
     public let chats: [Chat]
-    /// Kept apart from the chats, so that deleting a chat does not forget what was decided.
+    /// 채팅을 삭제해도 결정한 내용을 잊지 않도록 채팅과 따로 둔다.
     public let inbox: [InboxItem]
 
     public init(projects: [Project] = [], chats: [Chat] = [], inbox: [InboxItem] = []) {
@@ -112,7 +111,7 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         projects = try container.decode([Project].self, forKey: .projects)
         chats = try container.decode([Chat].self, forKey: .chats)
-        // Missing in libraries saved before the inbox existed.
+        // 승인함이 생기기 전에 저장한 파일에는 없다.
         inbox = try container.decodeIfPresent([InboxItem].self, forKey: .inbox) ?? []
     }
 
@@ -134,7 +133,7 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
         with(projects: projects.map { $0.id == id ? Project(id: id, name: name) : $0 })
     }
 
-    /// Removes the project only. Its chats stay, outside any project.
+    /// 프로젝트만 지운다. 안에 있던 채팅은 프로젝트 밖에 남는다.
     public func removingProject(_ id: UUID) -> ChatLibrary {
         with(
             projects: projects.filter { $0.id != id },
@@ -147,7 +146,7 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
     }
 
     public func renamingChat(_ id: UUID, to name: String) -> ChatLibrary {
-        with(chats: chats.map { $0.id == id ? $0.renamed(to: name) : $0 })
+        with(chats: chats.map { $0.id == id ? $0.with(name: name) : $0 })
     }
 
     public func movingChat(_ id: UUID, to projectID: UUID?) -> ChatLibrary {

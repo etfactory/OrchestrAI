@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Makes the whole padded area clickable, not only the drawn pixels, and dims the label on hover.
+/// 그려진 부분만이 아니라 여백까지 모두 누를 수 있게 하고, 포인터를 올리면 흐리게 한다.
 struct HitAreaButtonStyle: ButtonStyle {
     var minSize: CGFloat = 30
     var horizontalPadding: CGFloat = 0
@@ -38,8 +38,8 @@ struct IconButton: View {
     }
 }
 
-/// The box behind a text field. The field itself is only one line tall,
-/// so clicking anywhere in the box starts typing.
+/// 입력칸 뒤의 상자. 입력칸 자체는 한 줄 높이뿐이므로,
+/// 상자 어디를 눌러도 입력을 시작하게 한다.
 struct InputBackdrop: View {
     let color: Color
     let cornerRadius: CGFloat
@@ -52,5 +52,12 @@ struct InputBackdrop: View {
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// 일정과 메일을 감싸는 카드 모양.
+    func card() -> some View {
+        padding(14).background(Theme.surface, in: .rect(cornerRadius: 14))
     }
 }

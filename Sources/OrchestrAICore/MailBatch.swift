@@ -1,6 +1,6 @@
 import Foundation
 
-/// The mail list handed over by the mail script.
+/// 메일 스크립트가 넘겨주는 메일 목록.
 public struct MailBatch: Sendable {
     private struct Payload: Decodable {
         struct Mail: Decodable {

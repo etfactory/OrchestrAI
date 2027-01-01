@@ -2,6 +2,7 @@ import OrchestrAICore
 import SwiftUI
 
 struct MainView: View {
+    @State private var draft = ""
     enum Selection: Hashable {
         case newChat(projectID: UUID?)
         case chat(UUID)
@@ -13,8 +14,8 @@ struct MainView: View {
     private var selection: Selection? { model.selection }
 
     var body: some View {
-        // One plain layout. NavigationSplitView draws the sidebar in a separate system layer,
-        // where clicks landed above the rows they were meant for.
+        // 단순한 배치 하나로 그린다. NavigationSplitView는 사이드바를 별도의 시스템 층에 그려서,
+        // 누른 위치가 의도한 줄보다 위로 어긋났다.
         HStack(spacing: 0) {
             Sidebar(model: model, selection: $model.selection)
                 .frame(width: Self.sidebarWidth)
@@ -61,18 +62,12 @@ struct MainView: View {
     }
 
     private func composer(chatID: UUID?) -> some View {
-        Composer(
-            isWorking: model.activity != nil,
-            canCancel: chatID != nil && model.activity?.chatID == chatID,
-            onSend: {
-                if let id = model.send($0, in: chatID, projectID: newChatProject?.id) { model.selection = .chat(id) }
-            },
-            onCancel: model.cancel)
+        ChatComposer(model: model, chatID: chatID, projectID: newChatProject?.id, draft: $draft) { model.selection = .chat($0) }
             .frame(maxWidth: 680)
     }
 }
 
-/// A dark floor lit by a furnace.
+/// 용광로 불빛이 비치는 어두운 바닥.
 private struct Backdrop: View {
     var body: some View {
         ZStack {

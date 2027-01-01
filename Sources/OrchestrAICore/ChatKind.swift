@@ -1,6 +1,6 @@
 import Foundation
 
-/// Requests of the same kind share one chat, so the sidebar does not fill up with look-alikes.
+/// 같은 종류의 요청은 한 채팅에 모아, 사이드바가 비슷한 채팅으로 채워지지 않게 한다.
 public enum ChatKind: String, Codable, Sendable {
     case mail, events
 
@@ -13,7 +13,7 @@ public enum ChatKind: String, Codable, Sendable {
 }
 
 extension Chat {
-    /// Chats from before kinds existed are recognized by what they contain.
+    /// 종류가 생기기 전의 채팅은 담긴 내용으로 알아본다.
     public var kind: ChatKind? { filedKind ?? inferredKind }
 
     private var inferredKind: ChatKind? {
@@ -29,8 +29,8 @@ extension Chat {
 }
 
 extension ChatLibrary {
-    /// Moves a request that just started a new chat into the chat of its kind, in the same project.
-    /// Without one, the new chat becomes it. A chat that was already going stays as it is.
+    /// 방금 새 채팅을 시작한 요청을 같은 프로젝트의 같은 종류 채팅으로 옮긴다.
+    /// 그런 채팅이 없으면 새 채팅이 그 역할을 맡는다. 이미 이어 오던 채팅은 그대로 둔다.
     public func filing(_ id: UUID, as kind: ChatKind) -> (library: ChatLibrary, chatID: UUID) {
         guard let chat = chat(id), chat.messages.count == 1 else { return (self, id) }
         let home = chats(in: chat.projectID).first { $0.id != id && $0.kind == kind }

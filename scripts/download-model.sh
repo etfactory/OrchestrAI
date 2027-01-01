@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloads Gemma 4 12B (4-bit, about 6.8 GB) and verifies the checksums of the large files.
+# Gemma 4 12B(4비트, 약 6.8GB)를 내려받고 큰 파일의 체크섬을 확인한다.
 set -euo pipefail
 repo="mlx-community/gemma-4-12B-it-4bit"
 revision="73bcf09092aa277861d5a191b989b666f7f32e8f"

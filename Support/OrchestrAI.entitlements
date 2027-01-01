@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- No network entitlement: macOS blocks every connection the app itself tries to open. -->
+    <!-- 네트워크 권한이 없으므로, 앱이 직접 여는 모든 연결을 macOS가 막는다. -->
     <key>com.apple.security.app-sandbox</key><true/>
     <key>com.apple.security.personal-information.calendars</key><true/>
     <key>com.apple.security.automation.apple-events</key><true/>

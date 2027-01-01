@@ -13,14 +13,14 @@ enum MailError: LocalizedError {
     }
 }
 
-/// Asks the mail helper for the newest inbox mail of the last day.
+/// 메일 도우미에게 최근 하루 동안 받은 편지함에 온 메일을 요청한다.
 struct MailService: Sendable {
     private static let notPermittedCode = "-1743"
     private static let maxErrorLength = 200
 
-    /// The helper is a separate process, so a slow Mail cannot freeze the app and cancelling stops the read.
+    /// 도우미는 별도 프로세스라서 Mail이 느려도 앱이 멈추지 않고, 취소하면 읽기도 끝난다.
     func recentMessages() async throws -> MailBatch {
-        // Safe to share: XPC connections may be used and invalidated from any thread.
+        // 함께 써도 안전하다. XPC 연결은 어느 스레드에서나 쓰고 끊을 수 있다.
         nonisolated(unsafe) let connection = NSXPCConnection(serviceName: MailReader.serviceName)
         connection.remoteObjectInterface = NSXPCInterface(with: MailReading.self)
         connection.resume()
@@ -34,13 +34,13 @@ struct MailService: Sendable {
             }
             return try MailBatch(json: json)
         } catch {
-            // Cancelling also fails the read; report it as a cancellation, not as a Mail problem.
+            // 취소해도 읽기가 실패하므로, Mail의 문제가 아니라 취소로 알린다.
             try Task.checkCancellation()
             throw error
         }
     }
 
-    /// XPC calls exactly one of the two handlers, once.
+    /// XPC는 두 처리기 중 정확히 하나를 한 번만 부른다.
     private static func read(over connection: NSXPCConnection) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A looping pixel-art factory, described as colored blocks on a small grid.
+/// 반복되는 픽셀 공장 그림. 작은 격자 위의 색 블록으로 표현한다.
 public enum FactoryScene {
     public enum Tone: Sendable {
         case wall, wallDark, steel, steelDark, belt, window, windowDim, raw, product, productBand, lamp, lampDim
@@ -77,7 +77,7 @@ public enum FactoryScene {
         }
     }
 
-    /// The head reaches its lowest point as an item passes under it.
+    /// 물건이 밑을 지날 때 프레스 머리가 가장 낮게 내려온다.
     private static func press(_ tick: Int) -> [Block] {
         let itemOffset = (pressCenter - 3) - (beltStart - 6)
         let distance = abs((tick - itemOffset) %% itemSpacing - itemSpacing / 2)
@@ -101,7 +101,7 @@ public enum FactoryScene {
 
 infix operator %% : MultiplicationPrecedence
 
-/// A remainder that is never negative.
+/// 음수가 되지 않는 나머지.
 private func %% (value: Int, modulus: Int) -> Int {
     (value % modulus + modulus) % modulus
 }

@@ -10,7 +10,7 @@ let package = Package(
         .executable(name: "orchestrai-eval", targets: ["OrchestrAIEval"]),
     ],
     dependencies: [
-        // The FoundationModels bridge is off: OrchestrAI talks to the model directly.
+        // FoundationModels 연결은 끈다. OrchestrAI는 모델과 직접 대화한다.
         .package(url: "https://github.com/ml-explore/mlx-swift-lm", exact: "3.33.0", traits: []),
         .package(url: "https://github.com/huggingface/swift-transformers", exact: "1.4.1"),
     ],

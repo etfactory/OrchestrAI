@@ -13,7 +13,7 @@ enum CalendarError: LocalizedError {
     }
 }
 
-/// Adds events only. It asks for write-only access, so it cannot read existing events.
+/// 일정을 추가하기만 한다. 쓰기 권한만 요청하므로 기존 일정은 읽을 수 없다.
 @MainActor
 final class CalendarService {
     private let store = EKEventStore()

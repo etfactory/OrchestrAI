@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The white wordmark. Falls back to plain text when the image is missing.
+/// 흰색 글자 로고. 이미지가 없으면 일반 글자로 보여 준다.
 struct LogoView: View {
     private static let image = Bundle.main.url(forResource: "Logo", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
     let height: CGFloat

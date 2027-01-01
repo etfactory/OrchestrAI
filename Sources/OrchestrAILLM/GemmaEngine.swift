@@ -16,7 +16,7 @@ public enum ModelError: LocalizedError {
     }
 }
 
-/// Where the time of one answer went.
+/// 답 하나에 걸린 시간의 내역.
 public struct GenerationTiming: Sendable {
     public let cachedTokens: Int
     public let readTokens: Int
@@ -25,14 +25,14 @@ public struct GenerationTiming: Sendable {
     public let writeSeconds: TimeInterval
 }
 
-/// Runs Gemma 4 inside the app. The model loads on first use and is released after a quiet period.
+/// 앱 안에서 Gemma 4를 실행한다. 처음 쓸 때 모델을 불러오고, 한동안 쓰지 않으면 내려놓는다.
 public actor GemmaEngine: OrchestrAICore.LanguageModel {
     private static let idleTimeout: Duration = .seconds(300)
-    /// Requests, replies, and mail from today and yesterday.
+    /// 요청, 답변, 그리고 오늘과 어제의 메일.
     private static let maxPrimedSessions = 4
     private let folder: URL
     private let onTiming: (@Sendable (GenerationTiming) -> Void)?
-    /// Sessions that have read their instructions and nothing else, newest last.
+    /// 지시문만 읽어 둔 세션. 가장 새것이 마지막에 온다.
     private var primed: [(instructions: String, session: ChatSession)] = []
     private var loading: Task<ModelContainer, Error>?
     private var unloading: Task<Void, Never>?
@@ -45,7 +45,7 @@ public actor GemmaEngine: OrchestrAICore.LanguageModel {
         self.onTiming = onTiming
     }
 
-    /// The real home folder, not the sandbox container that FileManager reports.
+    /// FileManager가 알려 주는 샌드박스 폴더가 아닌 실제 홈 폴더.
     public static var defaultFolder: URL {
         let home = getpwuid(getuid()).flatMap { $0.pointee.pw_dir }.map { String(cString: $0) } ?? NSHomeDirectory()
         return URL(fileURLWithPath: home)
@@ -75,14 +75,14 @@ public actor GemmaEngine: OrchestrAICore.LanguageModel {
             await session.synchronize()
             return output
         } catch {
-            // Wait for the cancelled generation to leave the GPU before the next one starts.
+            // 취소한 작업이 GPU에서 완전히 빠진 뒤에 다음 작업을 시작하게 한다.
             await session.synchronize()
             throw error
         }
     }
 
-    /// Reading the instructions takes longer than most answers, so each one is read once and then copied.
-    /// The copy holds no earlier request: only text that is identical from the start is reused.
+    /// 지시문을 읽는 시간이 대부분의 답보다 길어서, 한 번만 읽고 그 뒤에는 복사해 쓴다.
+    /// 복사본에는 이전 요청이 없다. 처음부터 똑같은 글만 다시 쓴다.
     private func primedSession(for instructions: String) async throws -> ChatSession {
         if let known = primed.first(where: { $0.instructions == instructions }) { return known.session }
         let session = ChatSession(

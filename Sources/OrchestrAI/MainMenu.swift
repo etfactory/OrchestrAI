@@ -1,6 +1,6 @@
 import AppKit
 
-/// The standard shortcuts (copy, paste, close, quit) only work when a main menu exists.
+/// 복사, 붙여넣기, 닫기, 종료 같은 기본 단축키는 메인 메뉴가 있어야 작동한다.
 @MainActor
 enum MainMenu {
     static func make(loginItem: NSMenuItem) -> NSMenu {

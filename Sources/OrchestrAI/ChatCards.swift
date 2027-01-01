@@ -1,25 +1,28 @@
 import OrchestrAICore
 import SwiftUI
 
-/// A proposed event: a form while it waits for the user, then a short result.
+/// 제안된 일정. 결정을 기다리는 동안은 입력 양식으로, 그 뒤에는 짧은 결과로 보인다.
 struct EventView: View {
     let model: AppModel
     let location: EventLocation
     let event: EventProposal
-    /// Leaves the form's space in place after a decision, so that nothing below moves under the pointer.
+    /// 결정한 뒤에도 양식의 자리를 남겨, 아래 내용이 포인터 밑으로 움직이지 않게 한다.
     var keepsHeight = false
 
     var body: some View {
         if event.status == .pending {
             EventCard(
                 draft: Binding(get: { event.draft }, set: { model.edit($0, at: location) }),
+                calendar: model.calendar,
                 isSaving: model.isSaving(location),
                 onSave: { model.saveEvent(at: location) },
                 onDismiss: { model.dismissEvent(at: location) })
         } else {
             ZStack(alignment: .topLeading) {
                 if keepsHeight {
-                    EventCard(draft: .constant(event.draft), isSaving: false, onSave: {}, onDismiss: {}).hidden()
+                    EventCard(
+                        draft: .constant(event.draft), calendar: model.calendar, isSaving: false, onSave: {}, onDismiss: {}
+                    ).hidden()
                 }
                 EventSummary(draft: event.draft, status: event.status)
             }
@@ -29,6 +32,7 @@ struct EventView: View {
 
 private struct EventCard: View {
     @Binding var draft: EventDraft
+    let calendar: Calendar
     let isSaving: Bool
     let onSave: () -> Void
     let onDismiss: () -> Void
@@ -41,7 +45,7 @@ private struct EventCard: View {
             TextField("제목", text: Binding(get: { draft.title }, set: { draft = draft.with(title: $0) }), axis: .vertical)
             Toggle("하루 종일", isOn: Binding(
                 get: { draft.isAllDay },
-                set: { draft = draft.with(isAllDay: $0, calendar: Calendar(identifier: .gregorian)) }))
+                set: { draft = draft.with(isAllDay: $0, calendar: calendar) }))
             DatePicker(
                 "시작", selection: Binding(get: { draft.start }, set: { draft = draft.with(start: $0) }),
                 displayedComponents: components)
@@ -61,13 +65,12 @@ private struct EventCard: View {
         }
         .disabled(isSaving)
         .textFieldStyle(.roundedBorder)
-        .padding(14)
-        .frame(maxWidth: 380)
-        .background(Theme.surface, in: .rect(cornerRadius: 14))
+        .frame(maxWidth: 352)
+        .card()
     }
 }
 
-/// An event that was already saved or dismissed.
+/// 이미 저장했거나 취소한 일정.
 private struct EventSummary: View {
     let draft: EventDraft
     let status: EventStatus
@@ -85,7 +88,6 @@ private struct EventSummary: View {
             Text(draft.title).font(.headline)
             Text(time).foregroundStyle(.secondary)
         }
-        .padding(14)
-        .background(Theme.surface, in: .rect(cornerRadius: 14))
+        .card()
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Asks for a name. The field and the two buttons share the same left and right edges.
+/// 이름을 묻는다. 입력칸과 두 버튼의 왼쪽 끝과 오른쪽 끝을 맞춘다.
 struct NameSheet: View {
     let title: String
     @State var name: String

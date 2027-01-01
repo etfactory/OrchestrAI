@@ -1,6 +1,6 @@
 import Foundation
 
-/// A calendar event proposed by the model. Nothing is saved until the user confirms it.
+/// 모델이 제안한 일정. 사용자가 확인하기 전에는 아무것도 저장하지 않는다.
 public struct EventDraft: Codable, Equatable, Sendable {
     public let title: String
     public let start: Date
@@ -28,13 +28,13 @@ public struct EventDraft: Codable, Equatable, Sendable {
             location: location ?? self.location)
     }
 
-    /// Moves the event, keeping its length.
+    /// 길이를 유지한 채 일정을 옮긴다.
     public func with(start: Date) -> EventDraft {
         let length = end.timeIntervalSince(self.start)
         return EventDraft(title: title, start: start, end: start + length, isAllDay: isAllDay, location: location)
     }
 
-    /// An event that stops being all-day needs a real time, so it gets 9 to 10 in the morning.
+    /// 종일 일정을 해제하면 실제 시각이 필요하므로 오전 9시부터 10시로 정한다.
     public func with(isAllDay: Bool, calendar: Calendar) -> EventDraft {
         let morning = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: start) ?? start
         let needsTime = self.isAllDay && !isAllDay
@@ -49,6 +49,19 @@ public enum AgentIntent: Equatable, Sendable {
     case summarizeMail
     case reply(String)
 }
+
+/// 원본 메일과 그 요약이 함께 가진 값. 같은 메일인지 가릴 때 쓴다.
+protocol MailIdentity {
+    var id: String { get }
+    var receivedAt: Date { get }
+}
+
+extension MailIdentity {
+    func isSameMail(as other: some MailIdentity) -> Bool { id == other.id && receivedAt == other.receivedAt }
+}
+
+extension MailMessage: MailIdentity {}
+extension MailDigestItem: MailIdentity {}
 
 public struct MailMessage: Equatable, Identifiable, Sendable {
     public let id: String
@@ -66,11 +79,11 @@ public struct MailMessage: Equatable, Identifiable, Sendable {
     }
 }
 
-/// A summarized mail. The body is left out so that it is never stored with the chat.
+/// 요약한 메일. 본문이 채팅과 함께 저장되지 않도록 본문은 담지 않는다.
 public struct MailDigestItem: Codable, Equatable, Identifiable, Sendable {
     public enum Status: String, Codable, Sendable {
         case high, normal, low
-        /// The model's answer could not be read, so the user should check the mail directly.
+        /// 모델의 답을 읽지 못한 상태. 사용자가 메일을 직접 확인해야 한다.
         case failed
     }
 
@@ -81,9 +94,9 @@ public struct MailDigestItem: Codable, Equatable, Identifiable, Sendable {
     public let status: Status
     public let summary: String
     public let action: String?
-    /// An event found in the mail. It lives here, not in its own message, so that mail text never reaches later prompts.
+    /// 메일에서 찾은 일정. 메일의 글이 이후 프롬프트에 들어가지 않도록, 별도 메시지가 아니라 여기에 둔다.
     public let event: EventProposal?
-    /// The `MailDigester.version` that wrote this summary, or nil for summaries from before versions existed.
+    /// 이 요약을 쓴 `MailDigester.version`. 버전이 생기기 전의 요약이면 nil.
     let version: Int?
 
     init(
@@ -109,10 +122,8 @@ public struct MailDigestItem: Codable, Equatable, Identifiable, Sendable {
             status: status, summary: summary, action: action, event: event, version: version)
     }
 
-    /// A failed summary, or one from an older version or an unreadable body, is worth another try.
+    /// 실패했거나, 예전 버전이거나, 본문을 읽지 못한 요약은 다시 시도할 만하다.
     var isReusable: Bool { version == MailDigester.version && status != .failed }
-
-    func isSameMail(as other: MailDigestItem) -> Bool { id == other.id && receivedAt == other.receivedAt }
 
     func with(event: EventProposal?) -> MailDigestItem {
         MailDigestItem(
@@ -140,7 +151,7 @@ public enum AgentError: LocalizedError, Equatable {
 }
 
 public protocol LanguageModel: Sendable {
-    /// Calls `onText` with everything written so far, each time more text arrives.
+    /// 글이 늘어날 때마다, 그때까지 쓴 전체 글로 `onText`를 부른다.
     func respond(
         instructions: String, prompt: String, maxTokens: Int, onText: @Sendable (String) async -> Void
     ) async throws -> String

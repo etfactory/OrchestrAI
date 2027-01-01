@@ -9,40 +9,46 @@ final class AppModel {
     struct Activity {
         let chatID: UUID
         let status: String
-        /// The answer so far. It joins the chat once it is finished or stopped.
+        /// 지금까지 쓴 답. 끝나거나 멈추면 채팅에 들어간다.
         var partial: ChatMessage?
     }
 
-    /// A request that joined the chat of its kind, so that open views can follow it.
+    /// 같은 종류의 채팅으로 옮겨 간 요청. 열려 있는 화면이 따라갈 수 있게 한다.
     struct ChatMove: Equatable {
         let from: UUID
         let to: UUID
     }
 
     private(set) var library = ChatLibrary()
-    /// The one request in progress. The model answers one request at a time.
+    /// 진행 중인 요청. 모델은 한 번에 하나만 답한다.
     private(set) var activity: Activity?
     private var savingEvents: Set<EventLocation> = []
     private(set) var lastMove: ChatMove?
     var notice: String?
-    /// What the main window shows. Kept here so that the small chat window can open the inbox.
+    /// 메인 창에 보이는 것.
     var selection: MainView.Selection? = .newChat(projectID: nil)
+    /// 메뉴 막대 창에 보이는 것. 알림에서 승인함을 열 수 있도록 여기에 둔다.
+    var quickTab = QuickChatView.Tab.chat
+    /// 메뉴 막대 창을 연 횟수. 열 때마다 승인함을 새로 그리는 데 쓴다.
+    var quickOpenCount = 0
 
-    /// The mail being summarized for the inbox. It always gives way to a request in `activity`.
+    /// 승인함에 넣을 메일을 요약하는 작업. `activity`의 요청이 오면 언제나 양보한다.
     var mailTask: Task<Void, Never>?
     var mailStatus: String?
     var mailProblem: String?
     var lastMailCheck: Date?
-    /// Moves once a minute.
+    /// 1분에 한 번 움직인다.
     var clock = Date.now
     var isAutomatic = UserDefaults.standard.bool(forKey: AppModel.automaticKey) {
         didSet { UserDefaults.standard.set(isAutomatic, forKey: Self.automaticKey) }
     }
+    let alerts = AlertSettings()
+    let notifier = Notifier()
     private static let automaticKey = "summarizesMailAutomatically"
 
     private var task: Task<Void, Never>?
     private let store: ChatStore
-    /// False when the saved chats could not be read or set aside, so that they are never overwritten.
+    /// 저장된 채팅을 읽거나 따로 옮겨 두지 못하면 false. 이때는 저장하지 않아 기존 파일을 덮어쓰지 않는다.
     private var canStore = true
     let engine = GemmaEngine()
     let calendar = Calendar(identifier: .gregorian)
@@ -63,9 +69,9 @@ final class AppModel {
 
     // MARK: Chat
 
-    /// Sends a request and returns the chat it belongs to, creating one when needed.
+    /// 요청을 보내고 그 요청이 속한 채팅을 돌려준다. 필요하면 채팅을 새로 만든다.
     func send(_ text: String, in chatID: UUID?, projectID: UUID? = nil) -> UUID? {
-        guard activity == nil, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard activity == nil, text.nonBlank != nil else { return nil }
         let chat = chatID.flatMap(library.chat) ?? Chat(projectID: projectID)
         let history = chat.messages
         commit(library.saving(chat.appending(ChatMessage(role: .user, content: .text(text)))))
@@ -117,7 +123,7 @@ final class AppModel {
             do {
                 try await calendarService.add(draft)
                 setEvent(draft, .saved, at: location)
-                // The chat may have been deleted meanwhile; its other copies must still know.
+                // 그사이 채팅이 삭제되었을 수 있지만, 다른 곳에 있는 같은 일정에는 결과를 알려야 한다.
                 if let mail {
                     commit(library.settlingEvents(of: mail, with: EventProposal(draft: draft, status: .saved)))
                 }
@@ -128,12 +134,12 @@ final class AppModel {
         }
     }
 
-    /// Also true while the same mail's event is being saved from another digest.
+    /// 같은 메일의 일정을 다른 요약에서 저장하는 중일 때도 true.
     func isSaving(_ location: EventLocation) -> Bool {
         savingEvents.contains { $0 == location || ($0.mailID != nil && $0.mailID == location.mailID) }
     }
 
-    /// The draft, unless it is already saved, dismissed, or being saved.
+    /// 일정 초안. 이미 저장했거나 취소했거나 저장하는 중이면 nil.
     private func pendingDraft(at location: EventLocation) -> EventDraft? {
         guard !isSaving(location), let event = library.event(at: location), event.status == .pending
         else { return nil }
@@ -163,7 +169,7 @@ final class AppModel {
         }
     }
 
-    /// Returns the chat that now holds the request.
+    /// 이제 그 요청을 담고 있는 채팅을 돌려준다.
     @discardableResult
     private func file(_ chatID: UUID, as kind: ChatKind) -> UUID {
         let (updated, home) = library.filing(chatID, as: kind)
@@ -200,7 +206,7 @@ final class AppModel {
         activity = Activity(chatID: chatID, status: status, partial: partial)
     }
 
-    /// Work that was stopped halfway is still useful, such as the mail summarized so far.
+    /// 도중에 멈춘 결과도 쓸모가 있다. 예를 들어 그때까지 요약한 메일이 그렇다.
     private func keepPartialAnswer() {
         guard let activity, let partial = activity.partial else { return }
         append(partial.content, to: activity.chatID, id: partial.id)
@@ -214,7 +220,7 @@ final class AppModel {
         commit(updated.receiving(items, now: .now))
     }
 
-    /// An event may have been saved from an older digest while this one was being written.
+    /// 이 요약을 쓰는 동안 예전 요약에서 일정을 저장했을 수 있다.
     private func settled(_ content: ChatMessage.Content) -> ChatMessage.Content {
         guard case .digest(let items, let totalCount) = content else { return content }
         return .digest(library.carryingOverEvents(to: items), totalCount: totalCount)

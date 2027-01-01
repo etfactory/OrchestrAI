@@ -11,9 +11,9 @@ struct InboxTests {
         _ id: String, _ status: MailDigestItem.Status = .high, event: EventStatus? = nil, summary: String = "요약",
         version: Int? = MailDigester.version, receivedAt: Date = Fixture.date(2027, 1, 2)
     ) -> MailDigestItem {
-        MailDigestItem(
-            id: id, sender: "a@example.com", subject: "제목", receivedAt: receivedAt, status: status, summary: summary,
-            action: nil, event: event.map { EventProposal(draft: draft, status: $0) }, version: version)
+        Fixture.digestItem(
+            id, status, event: event.map { EventProposal(draft: draft, status: $0) }, summary: summary, version: version,
+            receivedAt: receivedAt)
     }
 
     private func waiting(_ library: ChatLibrary, at date: Date? = nil) -> [String] {

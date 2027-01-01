@@ -12,12 +12,21 @@ enum Fixture {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
+    static func digestItem(
+        _ id: String, _ status: MailDigestItem.Status = .high, event: EventProposal? = nil, subject: String = "제목",
+        summary: String = "요약", version: Int? = MailDigester.version, receivedAt: Date = date(2027, 1, 2)
+    ) -> MailDigestItem {
+        MailDigestItem(
+            id: id, sender: "a@example.com", subject: subject, receivedAt: receivedAt, status: status, summary: summary,
+            action: nil, event: event, version: version)
+    }
+
     static func mail(id: String = "1", subject: String = "제목", body: String = "본문") -> MailMessage {
         MailMessage(id: id, sender: "sender@example.com", subject: subject, receivedAt: date(2027, 1, 2), body: body)
     }
 }
 
-/// Returns scripted responses in order and records the prompts it was given.
+/// 정해 둔 답을 순서대로 돌려주고, 받은 프롬프트를 기록한다.
 actor ScriptedModel: LanguageModel {
     private var responses: [Result<String, ScriptedError>]
     private(set) var prompts: [String] = []

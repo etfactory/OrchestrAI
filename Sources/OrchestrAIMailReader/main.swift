@@ -3,15 +3,15 @@ import OSAKit
 import OrchestrAICore
 import Synchronization
 
-/// The only part of the app that may talk to Mail. Mail checks the process that sends the request,
-/// so this has to be a helper with its own entitlement: `osascript` is refused with -10004.
+/// 앱에서 Mail과 대화할 수 있는 유일한 부분. Mail은 요청을 보낸 프로세스를 확인하므로
+/// 별도 권한을 가진 도우미여야 한다. `osascript`는 -10004로 거부된다.
 final class MailReaderService: NSObject, MailReading, NSXPCListenerDelegate, Sendable {
     private let activeReads = Mutex(0)
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         connection.exportedInterface = NSXPCInterface(with: MailReading.self)
         connection.exportedObject = self
-        // A running script cannot be interrupted, so a cancelled read ends the helper. macOS restarts it on demand.
+        // 실행 중인 스크립트는 멈출 수 없어서, 취소하면 도우미를 끝낸다. 필요하면 macOS가 다시 시작한다.
         connection.invalidationHandler = { [self] in
             if activeReads.withLock({ $0 > 0 }) { exit(0) }
         }
@@ -21,7 +21,7 @@ final class MailReaderService: NSObject, MailReading, NSXPCListenerDelegate, Sen
 
     func readRecentMail(reply: @escaping @Sendable (Data?, String?) -> Void) {
         activeReads.withLock { $0 += 1 }
-        // Scripts must run on the main thread.
+        // 스크립트는 메인 스레드에서 실행해야 한다.
         DispatchQueue.main.async { [self] in
             let (json, failure) = Self.runScript()
             activeReads.withLock { $0 -= 1 }

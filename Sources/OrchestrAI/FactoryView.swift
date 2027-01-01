@@ -1,7 +1,7 @@
 import OrchestrAICore
 import SwiftUI
 
-/// Plays the factory scene. It runs faster while the model is working.
+/// 공장 장면을 재생한다. 모델이 일하는 동안에는 더 빠르게 움직인다.
 struct FactoryView: View {
     private static let idleFrameRate = 6.0
     private static let busyFrameRate = 16.0
@@ -10,7 +10,7 @@ struct FactoryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.controlActiveState) private var activeState
 
-    /// Rests while the user works in another app, unless OrchestrAI is busy.
+    /// 사용자가 다른 앱을 쓰는 동안은 쉰다. 단, OrchestrAI가 일하는 중이면 계속 움직인다.
     private var isPaused: Bool { reduceMotion || (activeState == .inactive && !isBusy) }
     private var frameRate: Double { isBusy ? Self.busyFrameRate : Self.idleFrameRate }
 

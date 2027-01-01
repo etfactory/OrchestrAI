@@ -2,37 +2,40 @@ import AppKit
 import IOKit.ps
 import OrchestrAICore
 
-/// Summarizes new mail into the inbox, either on request or while nobody uses the Mac.
+/// 새 메일을 요약해 승인함에 넣는다. 사용자가 요청하거나 아무도 Mac을 쓰지 않을 때 실행한다.
 extension AppModel {
     private static let tick: Duration = .seconds(60)
 
     var isBusy: Bool { activity != nil || mailTask != nil }
-    /// Uses the observed clock, so that the count also drops when an event passes.
+    /// 화면이 지켜보는 시계를 쓰므로, 일정이 지나가도 개수가 줄어든다.
     var waitingMail: [InboxItem] { library.inbox.filter { $0.needsDecision(at: clock, calendar: calendar) } }
     var waitingCount: Int { waitingMail.count }
 
     func finishMail(_ id: String) { commit(library.finishingMail(id)) }
 
-    /// Runs for as long as the app does.
+    /// 앱이 켜져 있는 동안 계속 돈다.
     func startAutomation() {
         Task {
             while !Task.isCancelled {
                 clock = .now
-                if isAutomatic, AutomationRule.isDue(lastCheck: lastMailCheck, now: .now), MacConditions.now.allowWork {
-                    processMail(while: { self.isAutomatic && MacConditions.now.allowWork })
+                if isBriefingDue {
+                    await showBriefing()
+                } else if isAutomatic, AutomationRule.isDue(lastCheck: lastMailCheck, now: .now), MacConditions.now.allowWork {
+                    processMail(announcesUrgent: alerts.alertsUrgentMail, while: { self.isAutomatic && MacConditions.now.allowWork })
                 }
                 do { try await Task.sleep(for: Self.tick) } catch { return }
             }
         }
     }
 
-    func processMailNow() { processMail(while: { true }) }
+    func processMailNow() { processMail(announcesUrgent: false, while: { true }) }
     func stopMail() { mailTask?.cancel() }
 
-    private func processMail(while mayContinue: @escaping @MainActor () -> Bool) {
+    func processMail(announcesUrgent: Bool, while mayContinue: @escaping @MainActor () -> Bool) {
         guard mailTask == nil, activity == nil else { return }
         mailProblem = nil
         mailStatus = "메일을 읽는 중…"
+        let knownUrgent = Set(library.urgentMail(at: .now, calendar: calendar).map(\.id))
         mailTask = Task {
             let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "메일 정리")
             defer {
@@ -41,17 +44,20 @@ extension AppModel {
                 mailStatus = nil
             }
             do {
-                // Stays due when it was interrupted, so that the rest follows at the next chance.
+                // 중단되면 확인 시각을 남기지 않아, 다음 기회에 나머지를 이어서 처리한다.
                 if try await summarizeNewMail(while: mayContinue) { lastMailCheck = .now }
             } catch {
-                guard !Task.isCancelled else { return }
-                lastMailCheck = .now
-                mailProblem = error.localizedDescription
+                if !Task.isCancelled {
+                    lastMailCheck = .now
+                    mailProblem = error.localizedDescription
+                }
             }
+            // 중단된 뒤에도 알린다. 다음 차례에는 이 메일을 이미 아는 것으로 여기기 때문이다.
+            if announcesUrgent { await announceUrgentMail(except: knownUrgent) }
         }
     }
 
-    /// Goes one mail at a time and keeps each result, so that stopping loses nothing. Returns false when stopped early.
+    /// 한 통씩 처리하고 결과를 바로 저장하므로, 멈춰도 잃는 것이 없다. 도중에 멈추면 false를 돌려준다.
     private func summarizeNewMail(while mayContinue: @MainActor () -> Bool) async throws -> Bool {
         let batch = try await mailService.recentMessages()
         try Task.checkCancellation()
@@ -61,7 +67,7 @@ extension AppModel {
             guard mayContinue() else { return false }
             mailStatus = "새 메일 정리 중… \(index + 1)/\(mails.count)"
             let items = try await digester.digest([mail], reusing: library.digestedMail, now: .now) { _ in }
-            // A stopped model may return half an answer, which must not be kept as a failed summary.
+            // 중단된 모델은 쓰다 만 답을 돌려줄 수 있으며, 이를 실패한 요약으로 저장하면 안 된다.
             try Task.checkCancellation()
             commit(library.receiving(items, now: .now))
         }
@@ -76,7 +82,7 @@ extension MacConditions {
 
     @MainActor static var now: MacConditions {
         let process = ProcessInfo.processInfo
-        // All bits set means any kind of input.
+        // 모든 비트를 켜면 입력의 종류를 가리지 않는다는 뜻이다.
         let idle = CGEventType(rawValue: ~0).map {
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0)
         }

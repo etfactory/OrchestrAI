@@ -1,10 +1,10 @@
 import OrchestrAICore
 import SwiftUI
 
-/// The message list, shared by the main window and the menu bar.
+/// 메인 창과 메뉴 막대가 함께 쓰는 메시지 목록.
 struct Transcript: View {
     private static let endID = "end"
-    /// Mail and event chats keep growing, so only the latest part is drawn until the user asks for more.
+    /// 메일과 일정 채팅은 계속 길어지므로, 더 보겠다고 하기 전에는 최근 부분만 그린다.
     private static let pageSize = 40
     let model: AppModel
     let chat: Chat
@@ -13,7 +13,7 @@ struct Transcript: View {
 
     private var messages: [ChatMessage] { chat.messages.suffix(visibleCount) + (activity?.partial.map { [$0] } ?? []) }
 
-    /// The first message of each day gets a date above it.
+    /// 그날의 첫 메시지 위에 날짜를 붙인다.
     private var dayStarts: Set<UUID> {
         let calendar = Calendar.current
         let isNewDay = zip(messages, messages.dropFirst()).filter { !calendar.isDate($0.date, inSameDayAs: $1.date) }
@@ -57,7 +57,7 @@ struct Transcript: View {
     }
 }
 
-private struct ActivityRow: View {
+struct ActivityRow: View {
     let status: String
 
     var body: some View {
@@ -72,7 +72,7 @@ private struct MessageRow: View {
     let model: AppModel
     let chatID: UUID
     let message: ChatMessage
-    /// Still being written.
+    /// 아직 쓰는 중인 답.
     let isLive: Bool
 
     var body: some View {
@@ -102,21 +102,41 @@ private struct MessageRow: View {
     }
 }
 
-struct Composer: View {
-    /// Lines the text up with the drawn mail icon, which sits inside its larger click area.
+/// 채팅 하나의 입력창. 첫 요청으로 새로 시작할 채팅에도 쓴다.
+struct ChatComposer: View {
+    let model: AppModel
+    let chatID: UUID?
+    var projectID: UUID?
+    /// 아직 보내지 않은 글. 입력창이 잠시 사라져도 남도록 부모 화면이 보관한다.
+    @Binding var draft: String
+    /// 요청을 담고 있는 채팅을 전달받는다.
+    let onSent: (UUID) -> Void
+
+    var body: some View {
+        Composer(
+            text: $draft,
+            isWorking: model.activity != nil,
+            canCancel: chatID != nil && model.activity?.chatID == chatID,
+            onSend: { if let id = model.send($0, in: chatID, projectID: projectID) { onSent(id) } },
+            onCancel: model.cancel)
+    }
+}
+
+private struct Composer: View {
+    /// 누르는 영역보다 작게 그려진 메일 아이콘에 글줄을 맞춘다.
     private static let textInset: CGFloat = 9
-    /// Gives the send button the same visible margin on the right.
+    /// 보내기 버튼 오른쪽에도 같은 여백이 보이게 한다.
     private static let sendInset: CGFloat = 5
 
+    @Binding var text: String
     let isWorking: Bool
-    /// Only the chat that is waiting for an answer can stop it.
+    /// 답을 기다리는 채팅에서만 중단할 수 있다.
     let canCancel: Bool
     let onSend: (String) -> Void
     let onCancel: () -> Void
-    @State private var text = ""
     @FocusState private var isFocused: Bool
 
-    private var canSend: Bool { !isWorking && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSend: Bool { !isWorking && text.nonBlank != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -157,7 +177,7 @@ struct Composer: View {
 }
 
 extension View {
-    /// Shows problems that do not belong to one chat, such as a denied permission.
+    /// 권한 거부처럼 특정 채팅에 속하지 않는 문제를 보여 준다.
     func noticeAlert(_ model: AppModel) -> some View {
         alert(
             "확인이 필요합니다",

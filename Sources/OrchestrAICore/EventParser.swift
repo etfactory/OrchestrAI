@@ -1,6 +1,6 @@
 import Foundation
 
-/// An event as the model writes it.
+/// 모델이 쓴 형식 그대로의 일정.
 struct EventPayload: Decodable {
     let title: String?
     let date: String?
@@ -9,7 +9,7 @@ struct EventPayload: Decodable {
     let location: String?
 }
 
-/// Checks the model's dates and times and turns them into a draft.
+/// 모델이 쓴 날짜와 시각을 확인해 일정 초안으로 바꾼다.
 struct EventParser: Sendable {
     private static let defaultDuration: TimeInterval = 60 * 60
     private let calendar: Calendar
