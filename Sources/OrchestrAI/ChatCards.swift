@@ -1,7 +1,26 @@
 import OrchestrAICore
 import SwiftUI
 
-struct EventCard: View {
+/// A proposed event: a form while it waits for the user, then a short result.
+struct EventView: View {
+    let model: AppModel
+    let location: EventLocation
+    let event: EventProposal
+
+    var body: some View {
+        if event.status == .pending {
+            EventCard(
+                draft: Binding(get: { event.draft }, set: { model.edit($0, at: location) }),
+                isSaving: model.isSaving(location),
+                onSave: { model.saveEvent(at: location) },
+                onDismiss: { model.dismissEvent(at: location) })
+        } else {
+            EventSummary(draft: event.draft, status: event.status)
+        }
+    }
+}
+
+private struct EventCard: View {
     @Binding var draft: EventDraft
     let isSaving: Bool
     let onSave: () -> Void
@@ -12,7 +31,7 @@ struct EventCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("이 일정을 추가할까요?").font(.headline)
-            TextField("제목", text: Binding(get: { draft.title }, set: { draft = draft.with(title: $0) }))
+            TextField("제목", text: Binding(get: { draft.title }, set: { draft = draft.with(title: $0) }), axis: .vertical)
             Toggle("하루 종일", isOn: Binding(
                 get: { draft.isAllDay },
                 set: { draft = draft.with(isAllDay: $0, calendar: Calendar(identifier: .gregorian)) }))
@@ -23,7 +42,7 @@ struct EventCard: View {
                 "종료", selection: Binding(get: { draft.end }, set: { draft = draft.with(end: $0) }),
                 displayedComponents: components)
             TextField("장소 (선택)", text: Binding(
-                get: { draft.location ?? "" }, set: { draft = draft.with(location: $0) }))
+                get: { draft.location ?? "" }, set: { draft = draft.with(location: $0) }), axis: .vertical)
             if !draft.isValid {
                 Text("제목을 적고, 종료를 시작보다 늦게 정해 주세요.").font(.caption).foregroundStyle(.red)
             }
@@ -42,7 +61,7 @@ struct EventCard: View {
 }
 
 /// An event that was already saved or dismissed.
-struct EventSummary: View {
+private struct EventSummary: View {
     let draft: EventDraft
     let status: EventStatus
 
@@ -61,52 +80,5 @@ struct EventSummary: View {
         }
         .padding(14)
         .background(Theme.surface, in: .rect(cornerRadius: 14))
-    }
-}
-
-struct DigestCard: View {
-    let items: [MailDigestItem]
-    let totalCount: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("최근 24시간 메일 \(totalCount)통").font(.headline)
-                if totalCount > items.count {
-                    Text("이 중 \(items.count)통만 정리했습니다.").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            ForEach(items) { DigestRow(item: $0) }
-        }
-        .padding(14)
-        .background(Theme.surface, in: .rect(cornerRadius: 14))
-    }
-}
-
-private struct DigestRow: View {
-    let item: MailDigestItem
-
-    private var badge: (text: String, color: Color) {
-        switch item.status {
-        case .high: ("중요", Theme.accent)
-        case .normal: ("일반", .secondary)
-        case .low: ("낮음", .secondary)
-        case .failed: ("확인 필요", .red)
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(badge.text).font(.caption.bold()).foregroundStyle(badge.color)
-                Text(item.subject).font(.subheadline.bold()).lineLimit(1)
-            }
-            Text(item.summary).fixedSize(horizontal: false, vertical: true)
-            if let action = item.action {
-                Label(action, systemImage: "arrow.turn.down.right").foregroundStyle(.secondary)
-            }
-            Text(item.sender).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .textSelection(.enabled)
     }
 }

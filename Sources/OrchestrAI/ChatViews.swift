@@ -16,7 +16,10 @@ struct Transcript: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    ForEach(chat.messages) { MessageRow(model: model, chatID: chat.id, message: $0) }
+                    ForEach(chat.messages + (activity?.partial.map { [$0] } ?? [])) { message in
+                        MessageRow(
+                            model: model, chatID: chat.id, message: message, isLive: message.id == activity?.partial?.id)
+                    }
                     if let activity { ActivityRow(status: activity.status) }
                     Color.clear.frame(height: 1).id(Self.endID)
                 }
@@ -45,6 +48,8 @@ private struct MessageRow: View {
     let model: AppModel
     let chatID: UUID
     let message: ChatMessage
+    /// Still being written.
+    let isLive: Bool
 
     var body: some View {
         content.frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
@@ -60,18 +65,13 @@ private struct MessageRow: View {
                 .padding(.leading, 40)
         case .text(let text):
             Text(text).textSelection(.enabled)
-        case .event(let draft, .pending):
-            EventCard(
-                draft: Binding(
-                    get: { draft },
-                    set: { model.edit($0, messageID: message.id, chatID: chatID) }),
-                isSaving: model.savingEvents.contains(message.id),
-                onSave: { model.saveEvent(messageID: message.id, chatID: chatID) },
-                onDismiss: { model.dismissEvent(messageID: message.id, chatID: chatID) })
         case .event(let draft, let status):
-            EventSummary(draft: draft, status: status)
+            EventView(
+                model: model, location: EventLocation(chatID: chatID, messageID: message.id),
+                event: EventProposal(draft: draft, status: status))
         case .digest(let items, let totalCount):
-            DigestCard(items: items, totalCount: totalCount)
+            DigestCard(
+                model: model, chatID: chatID, messageID: message.id, items: items, totalCount: totalCount, isLive: isLive)
         case .failure(let text):
             Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.red).textSelection(.enabled)
         }

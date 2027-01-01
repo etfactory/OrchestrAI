@@ -40,11 +40,14 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
 public struct Chat: Codable, Equatable, Identifiable, Sendable {
     public static let maxTitleLength = 30
     public let id: UUID
+    /// The name the user chose, if any.
+    public let name: String?
     public let projectID: UUID?
     public let messages: [ChatMessage]
 
-    public init(id: UUID = UUID(), projectID: UUID? = nil, messages: [ChatMessage] = []) {
+    public init(id: UUID = UUID(), name: String? = nil, projectID: UUID? = nil, messages: [ChatMessage] = []) {
         self.id = id
+        self.name = name
         self.projectID = projectID
         self.messages = messages
     }
@@ -52,6 +55,7 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     public var updatedAt: Date { messages.last?.date ?? .distantPast }
 
     public var title: String {
+        if let name { return name }
         for message in messages where message.role == .user {
             guard case .text(let text) = message.content else { continue }
             let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -61,17 +65,21 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     }
 
     public func appending(_ message: ChatMessage) -> Chat {
-        Chat(id: id, projectID: projectID, messages: messages + [message])
+        Chat(id: id, name: name, projectID: projectID, messages: messages + [message])
     }
 
     public func replacing(_ messageID: UUID, with content: ChatMessage.Content) -> Chat {
-        Chat(id: id, projectID: projectID, messages: messages.map {
+        Chat(id: id, name: name, projectID: projectID, messages: messages.map {
             $0.id == messageID ? ChatMessage(id: $0.id, role: $0.role, content: content, date: $0.date) : $0
         })
     }
 
     func moved(to projectID: UUID?) -> Chat {
-        Chat(id: id, projectID: projectID, messages: messages)
+        Chat(id: id, name: name, projectID: projectID, messages: messages)
+    }
+
+    func renamed(to name: String) -> Chat {
+        Chat(id: id, name: name, projectID: projectID, messages: messages)
     }
 }
 
@@ -109,6 +117,10 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
     public func saving(_ chat: Chat) -> ChatLibrary {
         let isKnown = chats.contains { $0.id == chat.id }
         return ChatLibrary(projects: projects, chats: isKnown ? chats.map { $0.id == chat.id ? chat : $0 } : chats + [chat])
+    }
+
+    public func renamingChat(_ id: UUID, to name: String) -> ChatLibrary {
+        ChatLibrary(projects: projects, chats: chats.map { $0.id == id ? $0.renamed(to: name) : $0 })
     }
 
     public func movingChat(_ id: UUID, to projectID: UUID?) -> ChatLibrary {

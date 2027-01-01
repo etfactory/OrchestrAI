@@ -26,10 +26,15 @@ actor ScriptedModel: LanguageModel {
         self.responses = responses
     }
 
-    func respond(instructions: String, prompt: String, maxTokens: Int) async throws -> String {
+    func respond(
+        instructions: String, prompt: String, maxTokens: Int, onText: @Sendable (String) async -> Void
+    ) async throws -> String {
         prompts.append(prompt)
         guard !responses.isEmpty else { throw ScriptedError.exhausted }
-        return try responses.removeFirst().get()
+        let response = try responses.removeFirst().get()
+        await onText(String(response.prefix(response.count / 2)))
+        await onText(response)
+        return response
     }
 }
 

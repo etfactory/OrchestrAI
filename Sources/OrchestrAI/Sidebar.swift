@@ -5,7 +5,11 @@ struct Sidebar: View {
     private enum NamePrompt {
         case create
         case rename(Project)
+        case renameChat(Chat)
     }
+
+    /// Keeps long names clear of the "…" button.
+    private static let menuSpace: CGFloat = 30
 
     let model: AppModel
     @Binding var selection: MainView.Selection?
@@ -42,9 +46,11 @@ struct Sidebar: View {
         .sheet(isPresented: isPresented($namePrompt)) {
             switch namePrompt {
             case .rename(let project):
-                ProjectNameSheet(title: "프로젝트 이름 바꾸기", name: project.name) { model.renameProject(project.id, to: $0) }
+                NameSheet(title: "프로젝트 이름 바꾸기", name: project.name) { model.renameProject(project.id, to: $0) }
+            case .renameChat(let chat):
+                NameSheet(title: "채팅 이름 바꾸기", name: chat.title) { model.renameChat(chat.id, to: $0) }
             case .create, nil:
-                ProjectNameSheet(title: "새 프로젝트", name: "") { model.addProject(named: $0) }
+                NameSheet(title: "새 프로젝트", name: "") { model.addProject(named: $0) }
             }
         }
         .confirmationDialog("이 채팅을 삭제할까요?", isPresented: isPresented($chatToDelete), presenting: chatToDelete) { chat in
@@ -86,12 +92,13 @@ struct Sidebar: View {
             Label(project.name, systemImage: isOpen ? "folder.fill" : "folder")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
+                .padding(.leading, 8)
+                .padding(.trailing, Self.menuSpace)
                 .padding(.vertical, 6)
         }
         .buttonStyle(HitAreaButtonStyle(minSize: 0))
         .accessibilityValue(isOpen ? "펼쳐짐" : "접힘")
-        .contextMenu { projectMenu(project) }
+        .rowMenu { projectMenu(project) }
 
         if isOpen {
             VStack(alignment: .leading, spacing: 2) {
@@ -106,20 +113,23 @@ struct Sidebar: View {
 
     private func chatRows(in projectID: UUID?) -> some View {
         ForEach(model.library.chats(in: projectID)) { chat in
-            SidebarRow(target: .chat(chat.id), selection: $selection) { Text(chat.title).lineLimit(1) }
-                .contextMenu { chatMenu(chat) }
+            SidebarRow(target: .chat(chat.id), selection: $selection) {
+                Text(chat.title).lineLimit(1).padding(.trailing, Self.menuSpace - 8)
+            }
+            .rowMenu { chatMenu(chat) }
         }
     }
 
     @ViewBuilder private func projectMenu(_ project: Project) -> some View {
         Button("이름 바꾸기") { namePrompt = .rename(project) }
-        Button("프로젝트 해제 (채팅은 유지)") {
+        Button("삭제 (채팅은 유지)", role: .destructive) {
             if selection == .newChat(projectID: project.id) { selection = .newChat(projectID: nil) }
             model.removeProject(project.id)
         }
     }
 
     @ViewBuilder private func chatMenu(_ chat: Chat) -> some View {
+        Button("이름 바꾸기") { namePrompt = .renameChat(chat) }
         Menu("프로젝트로 이동") {
             Button("프로젝트 없음") { model.moveChat(chat.id, to: nil) }
             ForEach(model.library.projects) { project in
@@ -162,61 +172,33 @@ private struct SidebarRow<Content: View>: View {
     }
 }
 
-/// Asks for a name. The field and the two buttons share the same left and right edges.
-private struct ProjectNameSheet: View {
-    let title: String
-    @State var name: String
-    let onSave: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var isFocused: Bool
+/// Shows a small "…" button at the end of a row while the pointer is over it. Right-clicking opens the same menu.
+private struct RowMenu<Items: View>: ViewModifier {
+    @ViewBuilder let items: Items
+    @State private var isHovered = false
 
-    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.headline)
-            TextField("이름", text: $name)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background { InputBackdrop(color: .black.opacity(0.35), cornerRadius: 10) { isFocused = true } }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10).strokeBorder(isFocused ? Theme.accent : .white.opacity(0.16))
+    func body(content: Content) -> some View {
+        content
+            .contextMenu { items }
+            .overlay(alignment: .trailing) {
+                Menu { items } label: {
+                    Image(systemName: "ellipsis").font(.body).frame(width: 20, height: 20).contentShape(.rect)
                 }
-                .focused($isFocused)
-                .onSubmit(save)
-            HStack(spacing: 10) {
-                sheetButton("취소", background: .white.opacity(0.12), foreground: .primary) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                sheetButton("저장", background: Theme.accent, foreground: .black, action: save)
-                    .disabled(trimmedName.isEmpty)
-                    .opacity(trimmedName.isEmpty ? 0.45 : 1)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .foregroundStyle(.secondary)
+                .padding(.trailing, 6)
+                // Hidden, not removed: removing it would close a menu that is still open.
+                .opacity(isHovered ? 1 : 0)
+                .help("이름 바꾸기 또는 삭제")
+                .accessibilityLabel("더 보기")
             }
-        }
-        .padding(20)
-        .frame(width: 300)
-        .onAppear { isFocused = true }
-        .appStyle()
+            .onHover { isHovered = $0 }
     }
+}
 
-    private func sheetButton(
-        _ title: String, background: Color, foreground: Color, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Text(title)
-                .fontWeight(.medium)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .foregroundStyle(foreground)
-                .background(background, in: .rect(cornerRadius: 10))
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func save() {
-        guard !trimmedName.isEmpty else { return }
-        onSave(trimmedName)
-        dismiss()
-    }
+private extension View {
+    func rowMenu(@ViewBuilder _ items: () -> some View) -> some View { modifier(RowMenu(items: items)) }
 }

@@ -47,6 +47,23 @@ struct ChatLibraryTests {
         #expect(library.removingChat(item.id).chats.isEmpty)
     }
 
+    @Test func keepsChosenChatNameThroughLaterChanges() {
+        let project = Project(name: "공장")
+        let item = chat("질문")
+        let message = ChatMessage(role: .assistant, content: .text("답"))
+        let renamed = ChatLibrary().adding(project).saving(item).renamingChat(item.id, to: "새 이름")
+        #expect(renamed.chat(item.id)?.title == "새 이름")
+        #expect(renamed.chat(item.id)?.updatedAt == item.updatedAt)
+        let changed = renamed.chat(item.id)!.appending(message).replacing(message.id, with: .text("고친 답"))
+        let library = renamed.saving(changed).movingChat(item.id, to: project.id).removingProject(project.id)
+        #expect(library.chat(item.id)?.title == "새 이름")
+    }
+
+    @Test func readsChatsSavedBeforeTheyCouldBeRenamed() throws {
+        let json = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","messages":[]}"#
+        #expect(try JSONDecoder().decode(Chat.self, from: Data(json.utf8)).title == "새 채팅")
+    }
+
     @Test func updatesEventStatusInPlace() {
         let draft = EventDraft(title: "치과", start: .now, end: .now, isAllDay: false, location: nil)
         let message = ChatMessage(role: .assistant, content: .event(draft, .pending))
@@ -86,7 +103,7 @@ struct TranscriptTests {
             ChatMessage(role: .user, content: .text("메일 정리해줘")),
             ChatMessage(role: .assistant, content: .digest([item], totalCount: 1)),
         ]
-        let prompt = Prompts.request("고마워", history: history, calendar: Fixture.calendar)
+        let prompt = Prompts.request("고마워", history: history, now: Fixture.date(2027, 1, 2), calendar: Fixture.calendar)
         #expect(prompt.contains("메일 정리해줘"))
         #expect(prompt.contains("고마워"))
         #expect(!prompt.contains("비밀"))
@@ -94,7 +111,7 @@ struct TranscriptTests {
 
     @Test func describesProposedEventForFollowUps() {
         let draft = EventDraft(title: "치과", start: Fixture.date(2027, 1, 3, 15), end: Fixture.date(2027, 1, 3, 16), isAllDay: false, location: nil)
-        let prompt = Prompts.request("4시로 바꿔줘", history: [ChatMessage(role: .assistant, content: .event(draft, .pending))], calendar: Fixture.calendar)
+        let prompt = Prompts.request("4시로 바꿔줘", history: [ChatMessage(role: .assistant, content: .event(draft, .pending))], now: Fixture.date(2027, 1, 2), calendar: Fixture.calendar)
         #expect(prompt.contains("치과, 2027-01-03 (일) 15:00"))
     }
 }

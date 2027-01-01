@@ -4,7 +4,8 @@ import Testing
 
 struct MailDigesterTests {
     private func digest(_ mails: [MailMessage], _ responses: [Result<String, ScriptedError>]) async throws -> [MailDigestItem] {
-        try await MailDigester(model: ScriptedModel(responses)).digest(mails) { _ in }
+        try await MailDigester(model: ScriptedModel(responses), calendar: Fixture.calendar)
+            .digest(mails, now: Fixture.date(2027, 1, 2)) { _ in }
     }
 
     @Test func sortsImportantMailFirst() async throws {

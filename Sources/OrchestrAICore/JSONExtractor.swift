@@ -48,4 +48,18 @@ extension String {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    /// Like `nonBlank`, but also nil for the words the model sometimes writes instead of a JSON null.
+    var modelValue: String? {
+        nonBlank.flatMap { ["null", "없음"].contains($0) ? nil : $0 }
+    }
+
+    /// One short line without control or text-direction characters, so that nothing in it is hidden from the user.
+    func singleLine(maxLength: Int) -> String {
+        let words = split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let visible = words.unicodeScalars.filter {
+            !$0.properties.isBidiControl && $0.properties.generalCategory != .control
+        }
+        return String(String(String.UnicodeScalarView(visible)).prefix(maxLength))
+    }
 }
