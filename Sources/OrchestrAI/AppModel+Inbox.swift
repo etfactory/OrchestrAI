@@ -8,11 +8,19 @@ extension AppModel {
 
     var isBusy: Bool { activity != nil || mailTask != nil }
     /// 화면이 지켜보는 시계를 쓰므로, 일정이 지나가도 개수가 줄어든다.
-    var waitingMail: [InboxItem] { library.inbox.filter { $0.needsDecision(at: clock, calendar: calendar) } }
+    var waitingMail: [InboxItem] { library.waitingMail(at: clock, calendar: calendar) }
     /// 사용자가 지금 봐야 하는 메일과 약속의 수.
     var waitingCount: Int { waitingMail.count + pressingPromises.count }
 
     func finishMail(_ id: String) { commit(library.finishingMail(id)) }
+
+    func ignoreMail(_ mail: MailDigestItem) {
+        guard !isSaving(EventLocation(inboxMailID: mail.id)) else { return }
+        commit(library.ignoringMail(mail, now: .now, calendar: calendar))
+    }
+
+    func learnHandled(_ mail: MailDigestItem) { commit(library.learning(from: mail, isHandled: true, now: .now)) }
+    func forgetSender(_ sender: String) { commit(library.forgettingSender(sender)) }
 
     /// 앱이 켜져 있는 동안 계속 돈다.
     func startAutomation() {

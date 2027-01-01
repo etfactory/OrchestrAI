@@ -53,8 +53,8 @@ extension ChatLibrary {
     private static let urgentPeriod: TimeInterval = 48 * 60 * 60
 
     public func urgentMail(at now: Date, calendar: Calendar) -> [InboxItem] {
-        inbox.filter { item in
-            guard item.mail.status == .high, item.needsDecision(at: now, calendar: calendar) else { return false }
+        waitingMail(at: now, calendar: calendar).filter { item in
+            guard item.mail.status == .high, standing(of: item.mail.sender, at: now) != .ignored else { return false }
             return item.openEvent(at: now, calendar: calendar).map { $0.draft.start <= now + Self.urgentPeriod } ?? true
         }
     }
@@ -62,7 +62,7 @@ extension ChatLibrary {
     /// 알릴 것이 없으면 nil. 이 앱에서 다룬 일정만 안다.
     /// OrchestrAI는 캘린더를 읽을 수 없다.
     public func briefing(at now: Date, calendar: Calendar, includesPromises: Bool = false) -> Announcement? {
-        let waiting = inbox.count { $0.needsDecision(at: now, calendar: calendar) }
+        let waiting = waitingMail(at: now, calendar: calendar).count
         let days = [("오늘", now), ("내일", calendar.date(byAdding: .day, value: 1, to: now) ?? now)]
         let pressing = includesPromises ? pressingPromises(at: now, calendar: calendar) : []
         let promises = pressing.map {

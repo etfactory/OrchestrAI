@@ -59,5 +59,6 @@ struct ReplyView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(reply.text, forType: .string)
         copiedText = reply.text
+        model.learnHandled(item)
     }
 }

@@ -147,6 +147,7 @@ final class AppModel {
                 // 그사이 채팅이 삭제되었을 수 있지만, 다른 곳에 있는 같은 일정에는 결과를 알려야 한다.
                 if let mail {
                     commit(library.settlingEvents(of: mail, with: EventProposal(draft: draft, status: .saved)))
+                    learnHandled(mail)
                 }
             } catch {
                 notice = error.localizedDescription

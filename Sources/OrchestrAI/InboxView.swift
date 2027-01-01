@@ -10,6 +10,8 @@ struct InboxView: View {
     /// 결정한 메일은 화면을 다시 열 때까지 제자리에 둔다. 그러지 않으면 다음 카드가
     /// 포인터 밑으로 올라와, 두 번 눌렀을 때 엉뚱한 일정을 추가할 수 있다.
     @State private var shownIDs: [String] = []
+    /// 카드가 나타날 때의 발신자 중요도. 결정하는 도중에 안내 줄이 생기거나 사라져 카드가 밀리지 않게 한다.
+    @State private var standings: [String: SenderStanding] = [:]
     /// 화면을 열 때 있던 약속은 메일 위에, 그 뒤에 찾은 약속은 메일 아래에 둔다. 카드가 밀리지 않게 하기 위해서다.
     @State private var knownPromiseIDs: [String] = []
     @State private var newPromiseIDs: [String] = []
@@ -31,7 +33,7 @@ struct InboxView: View {
                 if shown.isEmpty {
                     Text("확인할 메일이 없습니다.").foregroundStyle(.secondary)
                 }
-                ForEach(shown) { InboxCard(model: model, item: $0) }
+                ForEach(shown) { InboxCard(model: model, item: $0, standing: standings[$0.id]) }
                 // 메일을 정리하는 동안은 위쪽 카드가 늘어나 이 자리가 밀리므로 누르지 못하게 한다.
                 promiseSection(newPromiseIDs, title: "새로 찾은 약속").disabled(model.mailTask != nil)
                 if !rest.isEmpty { restSection }
@@ -41,14 +43,24 @@ struct InboxView: View {
             .padding(isCompact ? 14 : 24)
         }
         .onAppear {
-            shownIDs = waitingIDs
+            shownIDs = []
+            standings = [:]
+            showNewMail()
             knownPromiseIDs = openPromiseIDs
             newPromiseIDs = []
         }
         .onChange(of: openPromiseIDs) {
             newPromiseIDs += openPromiseIDs.filter { !(knownPromiseIDs + newPromiseIDs).contains($0) }
         }
-        .onChange(of: waitingIDs) { shownIDs += waitingIDs.filter { !shownIDs.contains($0) } }
+        .onChange(of: waitingIDs) { showNewMail() }
+    }
+
+    private func showNewMail() {
+        let new = model.waitingMail.filter { !shownIDs.contains($0.id) }
+        shownIDs += new.map(\.id)
+        standings.merge(new.compactMap { item in
+            model.library.standing(of: item.mail.sender, at: .now).map { (item.id, $0) }
+        }) { _, new in new }
     }
 
     private var header: some View {
@@ -101,7 +113,7 @@ struct InboxView: View {
             ForEach(rest) { item in
                 // 처리한 메일이라도 쓰던 답장이 있으면 이어서 쓸 수 있게 한다.
                 if model.replies[item.id] != nil {
-                    InboxCard(model: model, item: item)
+                    InboxCard(model: model, item: item, standing: nil)
                 } else {
                     DigestRow(item: item.mail).opacity(0.7)
                 }
@@ -173,7 +185,9 @@ extension SettingRow where Extra == EmptyView {
 private struct InboxCard: View {
     let model: AppModel
     let item: InboxItem
+    let standing: SenderStanding?
 
+    private var location: EventLocation { EventLocation(inboxMailID: item.id) }
     private var reply: ReplyDraft? { model.replies[item.id] }
     /// 아직 결정하지 않은 일정이나 방금 결정한 일정.
     private var event: EventProposal? {
@@ -183,19 +197,47 @@ private struct InboxCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             DigestRow(item: item.mail)
+            if let standing { standingRow(standing) }
             if let event {
-                EventView(model: model, location: EventLocation(inboxMailID: item.id), event: event, keepsHeight: true)
+                EventView(model: model, location: location, event: event, keepsHeight: true)
             }
             if item.isDone {
-                Label("확인했습니다", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
+                Label(
+                    model.library.isIgnored(item.mail) ? "중요하지 않다고 기억했습니다" : "확인했습니다",
+                    systemImage: "checkmark.circle.fill"
+                ).foregroundStyle(.secondary)
             }
             HStack {
                 if !item.isDone, event == nil { Button("확인했어요") { model.finishMail(item.id) } }
                 Button(reply?.isOpen == true ? "답장 접기" : "답장 초안") { model.toggleReply(to: item.id) }
+                if !item.isDecided {
+                    Spacer()
+                    Button("중요하지 않아요") { model.ignoreMail(item.mail) }
+                        .disabled(model.isSaving(location))
+                        .help("같은 발신자에게 두 번 누르면 그 발신자의 메일을 아래로 보내고 급한 메일 알림에서 뺍니다")
+                }
             }
             if let reply, reply.isOpen { ReplyView(model: model, item: item.mail, reply: reply) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    /// 순서를 바꾼 이유를 보여 주고 되돌릴 수 있게 한다.
+    private func standingRow(_ standing: SenderStanding) -> some View {
+        let isForgotten = model.library.standing(of: item.mail.sender, at: model.clock) == nil
+        return HStack(spacing: 6) {
+            Label(
+                isForgotten ? "기억을 지웠습니다" : standing == .preferred ? "자주 처리한 발신자" : "중요하지 않다고 한 발신자",
+                systemImage: standing == .preferred ? "arrow.up" : "arrow.down")
+            // 줄 높이가 바뀌지 않도록 없애지 않고 숨긴다.
+            Button("기억 지우기") { model.forgetSender(item.mail.sender) }
+                .buttonStyle(.link)
+                .opacity(isForgotten ? 0 : 1)
+                .disabled(isForgotten)
+        }
+        .lineLimit(1)
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }

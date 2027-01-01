@@ -14,10 +14,11 @@ enum Fixture {
 
     static func digestItem(
         _ id: String, _ status: MailDigestItem.Status = .high, event: EventProposal? = nil, subject: String = "제목",
-        summary: String = "요약", version: Int? = MailDigester.version, receivedAt: Date = date(2027, 1, 2)
+        summary: String = "요약", version: Int? = MailDigester.version, receivedAt: Date = date(2027, 1, 2),
+        sender: String = "a@example.com"
     ) -> MailDigestItem {
         MailDigestItem(
-            id: id, sender: "a@example.com", subject: subject, receivedAt: receivedAt, status: status, summary: summary,
+            id: id, sender: sender, subject: subject, receivedAt: receivedAt, status: status, summary: summary,
             action: nil, event: event, version: version)
     }
 
