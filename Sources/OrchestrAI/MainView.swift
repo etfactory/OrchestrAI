@@ -5,17 +5,18 @@ struct MainView: View {
     enum Selection: Hashable {
         case newChat(projectID: UUID?)
         case chat(UUID)
+        case inbox
     }
 
     private static let sidebarWidth: CGFloat = 240
-    let model: AppModel
-    @State private var selection: Selection? = .newChat(projectID: nil)
+    @Bindable var model: AppModel
+    private var selection: Selection? { model.selection }
 
     var body: some View {
         // One plain layout. NavigationSplitView draws the sidebar in a separate system layer,
         // where clicks landed above the rows they were meant for.
         HStack(spacing: 0) {
-            Sidebar(model: model, selection: $selection)
+            Sidebar(model: model, selection: $model.selection)
                 .frame(width: Self.sidebarWidth)
                 .background(Theme.sidebar.ignoresSafeArea())
             Divider().ignoresSafeArea()
@@ -23,6 +24,8 @@ struct MainView: View {
                 Backdrop()
                 if case .chat(let id) = selection, let chat = model.library.chat(id) {
                     conversation(chat)
+                } else if selection == .inbox {
+                    InboxView(model: model)
                 } else {
                     welcome
                 }
@@ -41,7 +44,7 @@ struct MainView: View {
 
     private var welcome: some View {
         VStack(spacing: 24) {
-            FactoryView(pixelSize: 4, isBusy: model.activity != nil)
+            FactoryView(pixelSize: 4, isBusy: model.isBusy)
             Text(newChatProject.map { "‘\($0.name)’에서 무엇을 처리할까요?" } ?? "무엇을 처리해 드릴까요?")
                 .font(.largeTitle.weight(.medium))
             composer(chatID: nil)
@@ -62,7 +65,7 @@ struct MainView: View {
             isWorking: model.activity != nil,
             canCancel: chatID != nil && model.activity?.chatID == chatID,
             onSend: {
-                if let id = model.send($0, in: chatID, projectID: newChatProject?.id) { selection = .chat(id) }
+                if let id = model.send($0, in: chatID, projectID: newChatProject?.id) { model.selection = .chat(id) }
             },
             onCancel: model.cancel)
             .frame(maxWidth: 680)

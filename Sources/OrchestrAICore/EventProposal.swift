@@ -11,16 +11,24 @@ public struct EventProposal: Codable, Equatable, Sendable {
     }
 }
 
-/// Where a proposed event is shown: a message of its own, or one mail inside a digest.
+/// Where a proposed event is shown: a message of its own, one mail inside a digest, or the inbox.
 public struct EventLocation: Hashable, Sendable {
-    public let chatID: UUID
-    public let messageID: UUID
+    enum Place: Hashable, Sendable {
+        case message(chatID: UUID, messageID: UUID)
+        case inbox
+    }
+
+    let place: Place
     public let mailID: String?
 
     public init(chatID: UUID, messageID: UUID, mailID: String? = nil) {
-        self.chatID = chatID
-        self.messageID = messageID
+        self.place = .message(chatID: chatID, messageID: messageID)
         self.mailID = mailID
+    }
+
+    public init(inboxMailID: String) {
+        self.place = .inbox
+        self.mailID = inboxMailID
     }
 }
 
@@ -50,49 +58,80 @@ extension ChatMessage.Content {
 
 extension ChatLibrary {
     public func event(at location: EventLocation) -> EventProposal? {
-        message(at: location)?.content.event(mailID: location.mailID)
+        switch location.place {
+        case .inbox: mail(at: location)?.event
+        case .message: message(at: location)?.content.event(mailID: location.mailID)
+        }
+    }
+
+    /// The mail an event came from, or nil for an event the user typed.
+    public func mail(at location: EventLocation) -> MailDigestItem? {
+        switch location.place {
+        case .inbox:
+            return inbox.first { $0.id == location.mailID }?.mail
+        case .message:
+            guard case .digest(let items, _) = message(at: location)?.content else { return nil }
+            return items.first { $0.id == location.mailID }
+        }
     }
 
     public func replacingEvent(at location: EventLocation, with event: EventProposal) -> ChatLibrary {
-        guard let chat = chat(location.chatID), let message = message(at: location) else { return self }
-        let content = message.content.replacingEvent(mailID: location.mailID, with: event)
-        let updated = saving(chat.replacing(message.id, with: content))
-        guard event.status != .pending, case .digest(let items, _) = content,
-            let mail = items.first(where: { $0.id == location.mailID })
-        else { return updated }
-        return updated.settlingPendingEvents(of: mail, with: event)
+        let mail = mail(at: location)
+        let updated = replacingOneEvent(at: location, with: event)
+        return mail.map { updated.settlingEvents(of: $0, with: event) } ?? updated
     }
 
-    /// Applies a decision to every other digest of the same mail, so that its event cannot be saved twice.
-    private func settlingPendingEvents(of mail: MailDigestItem, with event: EventProposal) -> ChatLibrary {
-        ChatLibrary(projects: projects, chats: chats.map { chat in
+    private func replacingOneEvent(at location: EventLocation, with event: EventProposal) -> ChatLibrary {
+        switch location.place {
+        case .inbox:
+            return replacingInboxEvent(of: location.mailID, with: event)
+        case .message(let chatID, _):
+            guard let chat = chat(chatID), let message = message(at: location) else { return self }
+            let content = message.content.replacingEvent(mailID: location.mailID, with: event)
+            return saving(chat.replacing(message.id, with: content))
+        }
+    }
+
+    /// Applies an edit or decision to every other copy of the same mail. The copies never disagree,
+    /// and an event cannot be saved twice.
+    public func settlingEvents(of mail: MailDigestItem, with event: EventProposal) -> ChatLibrary {
+        func settle(_ item: MailDigestItem) -> MailDigestItem {
+            item.isSameMail(as: mail) && item.event?.status == .pending ? item.with(event: event) : item
+        }
+        let settledChats = chats.map { chat in
             chat.messages.reduce(chat) { chat, message in
                 guard case .digest(let items, let totalCount) = message.content else { return chat }
-                let settled = items.map { $0.isSameMail(as: mail) && $0.event?.status == .pending ? $0.with(event: event) : $0 }
+                let settled = items.map(settle)
                 return settled == items ? chat : chat.replacing(message.id, with: .digest(settled, totalCount: totalCount))
             }
-        })
+        }
+        let isOpenInInbox = inbox.contains { settle($0.mail) != $0.mail }
+        let updated = with(chats: settledChats)
+        return isOpenInInbox ? updated.replacingInboxEvent(of: mail.id, with: event) : updated
     }
 
-    /// Every mail summary in every chat, oldest first.
+    /// Every mail summary in every chat, oldest first, and then the inbox.
     public var digestedMail: [MailDigestItem] {
         chats.flatMap(\.messages).sorted { $0.date < $1.date }.flatMap { message -> [MailDigestItem] in
             guard case .digest(let items, _) = message.content else { return [] }
             return items
-        }
+        } + inbox.map(\.mail)
     }
 
-    /// Keeps earlier decisions when the same mail is summarized again, so that an event is not offered twice.
-    public func carryingOverHandledEvents(to items: [MailDigestItem]) -> [MailDigestItem] {
+    /// Keeps earlier decisions and edits when the same mail is summarized again.
+    public func carryingOverEvents(to items: [MailDigestItem]) -> [MailDigestItem] {
         let digested = digestedMail
         return items.map { item in
             let earlier = digested.filter { $0.isSameMail(as: item) }.compactMap(\.event)
-            let handled = earlier.first { $0.status == .saved } ?? earlier.first { $0.status == .dismissed }
-            return handled.map(item.with(event:)) ?? item
+            let decided = earlier.first { $0.status == .saved } ?? earlier.first { $0.status == .dismissed }
+            // An open event is only kept while the new summary still offers one.
+            let known = decided ?? (item.event == nil ? nil : earlier.last)
+            return known.map(item.with(event:)) ?? item
         }
     }
 
     private func message(at location: EventLocation) -> ChatMessage? {
-        chat(location.chatID)?.messages.first { $0.id == location.messageID }
+        guard case .message(let chatID, let messageID) = location.place else { return nil }
+        return chat(chatID)?.messages.first { $0.id == messageID }
     }
 }

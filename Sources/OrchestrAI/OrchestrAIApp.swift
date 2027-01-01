@@ -40,6 +40,8 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         self.hotKey = hotKey
         loginItem.setUp()
+        showWaitingCount()
+        model.startAutomation()
         // At login only the menu bar icon appears.
         if !isLoginLaunch { showMainWindow() }
     }
@@ -79,6 +81,17 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         return window
+    }
+
+    /// Shows the number of waiting mails next to the icon, and again after every change.
+    private func showWaitingCount() {
+        let count = withObservationTracking {
+            model.waitingCount
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.showWaitingCount() }
+        }
+        statusItem?.button?.title = count > 0 ? " \(count)" : ""
+        statusItem?.button?.imagePosition = count > 0 ? .imageLeading : .imageOnly
     }
 
     /// The letters of the app icon. As a template, macOS colors them to suit the menu bar.

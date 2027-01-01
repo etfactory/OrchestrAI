@@ -6,6 +6,8 @@ struct EventView: View {
     let model: AppModel
     let location: EventLocation
     let event: EventProposal
+    /// Leaves the form's space in place after a decision, so that nothing below moves under the pointer.
+    var keepsHeight = false
 
     var body: some View {
         if event.status == .pending {
@@ -15,7 +17,12 @@ struct EventView: View {
                 onSave: { model.saveEvent(at: location) },
                 onDismiss: { model.dismissEvent(at: location) })
         } else {
-            EventSummary(draft: event.draft, status: event.status)
+            ZStack(alignment: .topLeading) {
+                if keepsHeight {
+                    EventCard(draft: .constant(event.draft), isSaving: false, onSave: {}, onDismiss: {}).hidden()
+                }
+                EventSummary(draft: event.draft, status: event.status)
+            }
         }
     }
 }

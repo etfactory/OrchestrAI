@@ -13,20 +13,41 @@ final class AppModel {
         var partial: ChatMessage?
     }
 
+    /// A request that joined the chat of its kind, so that open views can follow it.
+    struct ChatMove: Equatable {
+        let from: UUID
+        let to: UUID
+    }
+
     private(set) var library = ChatLibrary()
     /// The one request in progress. The model answers one request at a time.
     private(set) var activity: Activity?
     private var savingEvents: Set<EventLocation> = []
+    private(set) var lastMove: ChatMove?
     var notice: String?
+    /// What the main window shows. Kept here so that the small chat window can open the inbox.
+    var selection: MainView.Selection? = .newChat(projectID: nil)
+
+    /// The mail being summarized for the inbox. It always gives way to a request in `activity`.
+    var mailTask: Task<Void, Never>?
+    var mailStatus: String?
+    var mailProblem: String?
+    var lastMailCheck: Date?
+    /// Moves once a minute.
+    var clock = Date.now
+    var isAutomatic = UserDefaults.standard.bool(forKey: AppModel.automaticKey) {
+        didSet { UserDefaults.standard.set(isAutomatic, forKey: Self.automaticKey) }
+    }
+    private static let automaticKey = "summarizesMailAutomatically"
 
     private var task: Task<Void, Never>?
     private let store: ChatStore
     /// False when the saved chats could not be read or set aside, so that they are never overwritten.
     private var canStore = true
-    private let engine = GemmaEngine()
-    private let calendar = Calendar(identifier: .gregorian)
+    let engine = GemmaEngine()
+    let calendar = Calendar(identifier: .gregorian)
     private let calendarService = CalendarService()
-    private let mailService = MailService()
+    let mailService = MailService()
 
     init() {
         store = ChatStore(file: URL.applicationSupportDirectory.appending(path: "OrchestrAI/library.json"))
@@ -50,15 +71,18 @@ final class AppModel {
         commit(library.saving(chat.appending(ChatMessage(role: .user, content: .text(text)))))
 
         activity = Activity(chatID: chat.id, status: "생각하는 중…")
+        let pausedMail = mailTask
+        pausedMail?.cancel()
         task = Task {
+            await pausedMail?.value
             do {
                 let content = try await answer(text, history: history, chatID: chat.id)
                 guard !Task.isCancelled else { return }
-                append(content, to: chat.id, id: activity?.partial?.id)
+                append(content, to: activity?.chatID ?? chat.id, id: activity?.partial?.id)
             } catch {
                 guard !Task.isCancelled else { return }
                 keepPartialAnswer()
-                append(.failure(error.localizedDescription), to: chat.id)
+                append(.failure(error.localizedDescription), to: activity?.chatID ?? chat.id)
             }
             activity = nil
         }
@@ -88,10 +112,15 @@ final class AppModel {
     func saveEvent(at location: EventLocation) {
         guard let draft = pendingDraft(at: location), draft.isValid else { return }
         savingEvents = savingEvents.union([location])
+        let mail = library.mail(at: location)
         Task {
             do {
                 try await calendarService.add(draft)
                 setEvent(draft, .saved, at: location)
+                // The chat may have been deleted meanwhile; its other copies must still know.
+                if let mail {
+                    commit(library.settlingEvents(of: mail, with: EventProposal(draft: draft, status: .saved)))
+                }
             } catch {
                 notice = error.localizedDescription
             }
@@ -123,10 +152,28 @@ final class AppModel {
             await self.show(.text(reply), status: "답변을 쓰는 중…", chatID: chatID)
         }
         switch intent {
-        case .addEvent(let draft): return .event(draft, .pending)
+        case .addEvent(let draft):
+            try Task.checkCancellation()
+            file(chatID, as: .events)
+            return .event(draft, .pending)
         case .reply(let reply): return .text(reply)
-        case .summarizeMail: return try await digestMail(chatID: chatID)
+        case .summarizeMail:
+            try Task.checkCancellation()
+            return try await digestMail(chatID: file(chatID, as: .mail))
         }
+    }
+
+    /// Returns the chat that now holds the request.
+    @discardableResult
+    private func file(_ chatID: UUID, as kind: ChatKind) -> UUID {
+        let (updated, home) = library.filing(chatID, as: kind)
+        guard updated != library else { return home }
+        commit(updated)
+        guard home != chatID else { return home }
+        activity = activity.map { Activity(chatID: home, status: $0.status, partial: $0.partial) }
+        if selection == .chat(chatID) { selection = .chat(home) }
+        lastMove = ChatMove(from: chatID, to: home)
+        return home
     }
 
     private func digestMail(chatID: UUID) async throws -> ChatMessage.Content {
@@ -161,14 +208,16 @@ final class AppModel {
 
     private func append(_ content: ChatMessage.Content, to chatID: UUID, id: UUID? = nil) {
         guard let chat = library.chat(chatID) else { return }
-        let message = ChatMessage(id: id ?? UUID(), role: .assistant, content: settled(content))
-        commit(library.saving(chat.appending(message)))
+        let content = settled(content)
+        let updated = library.saving(chat.appending(ChatMessage(id: id ?? UUID(), role: .assistant, content: content)))
+        guard case .digest(let items, _) = content else { return commit(updated) }
+        commit(updated.receiving(items, now: .now))
     }
 
     /// An event may have been saved from an older digest while this one was being written.
     private func settled(_ content: ChatMessage.Content) -> ChatMessage.Content {
         guard case .digest(let items, let totalCount) = content else { return content }
-        return .digest(library.carryingOverHandledEvents(to: items), totalCount: totalCount)
+        return .digest(library.carryingOverEvents(to: items), totalCount: totalCount)
     }
 
     // MARK: Library
@@ -184,7 +233,7 @@ final class AppModel {
         commit(library.removingChat(id))
     }
 
-    private func commit(_ updated: ChatLibrary) {
+    func commit(_ updated: ChatLibrary) {
         library = updated
         guard canStore else { return }
         do {

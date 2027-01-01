@@ -109,6 +109,9 @@ public struct MailDigestItem: Codable, Equatable, Identifiable, Sendable {
             status: status, summary: summary, action: action, event: event, version: version)
     }
 
+    /// A failed summary, or one from an older version or an unreadable body, is worth another try.
+    var isReusable: Bool { version == MailDigester.version && status != .failed }
+
     func isSameMail(as other: MailDigestItem) -> Bool { id == other.id && receivedAt == other.receivedAt }
 
     func with(event: EventProposal?) -> MailDigestItem {

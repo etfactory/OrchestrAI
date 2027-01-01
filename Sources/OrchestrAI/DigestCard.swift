@@ -33,7 +33,7 @@ struct DigestCard: View {
     }
 }
 
-private struct DigestRow: View {
+struct DigestRow: View {
     let item: MailDigestItem
 
     private var badge: (text: String, color: Color) {

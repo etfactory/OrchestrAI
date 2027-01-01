@@ -4,9 +4,21 @@ import SwiftUI
 /// The message list, shared by the main window and the menu bar.
 struct Transcript: View {
     private static let endID = "end"
+    /// Mail and event chats keep growing, so only the latest part is drawn until the user asks for more.
+    private static let pageSize = 40
     let model: AppModel
     let chat: Chat
     let maxWidth: CGFloat
+    @State private var visibleCount = Self.pageSize
+
+    private var messages: [ChatMessage] { chat.messages.suffix(visibleCount) + (activity?.partial.map { [$0] } ?? []) }
+
+    /// The first message of each day gets a date above it.
+    private var dayStarts: Set<UUID> {
+        let calendar = Calendar.current
+        let isNewDay = zip(messages, messages.dropFirst()).filter { !calendar.isDate($0.date, inSameDayAs: $1.date) }
+        return Set(isNewDay.map(\.1.id) + messages.prefix(1).map(\.id))
+    }
 
     private var activity: AppModel.Activity? {
         model.activity.flatMap { $0.chatID == chat.id ? $0 : nil }
@@ -16,7 +28,19 @@ struct Transcript: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    ForEach(chat.messages + (activity?.partial.map { [$0] } ?? [])) { message in
+                    if chat.messages.count > visibleCount {
+                        Button("이전 내용 보기") { visibleCount += Self.pageSize }
+                            .buttonStyle(HitAreaButtonStyle())
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                    }
+                    let dayStarts = dayStarts
+                    ForEach(messages) { message in
+                        if dayStarts.contains(message.id) {
+                            Text(message.date.formatted(.dateTime.month().day().weekday()))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                        }
                         MessageRow(
                             model: model, chatID: chat.id, message: message, isLive: message.id == activity?.partial?.id)
                     }

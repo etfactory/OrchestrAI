@@ -111,7 +111,7 @@ struct MailEventLibraryTests {
 
     @Test func remembersHandledEventsWhenMailIsDigestedAgain() {
         let (library, _, _) = library(.digest([item("1", .saved), item("2", .dismissed), item("3", .pending)], totalCount: 3))
-        let again = library.carryingOverHandledEvents(to: ["1", "2", "3", "4"].map { item($0, .pending) })
+        let again = library.carryingOverEvents(to: ["1", "2", "3", "4"].map { item($0, .pending) })
         #expect(again.map { $0.event?.status } == [.saved, .dismissed, .pending, .pending])
     }
 

@@ -62,7 +62,7 @@ public struct MailDigester: Sendable {
 
     private func reusableItem(for mail: MailMessage, in known: [MailDigestItem], now: Date) -> MailDigestItem? {
         let item = known.last {
-            $0.id == mail.id && $0.receivedAt == mail.receivedAt && $0.version == Self.version && $0.status != .failed
+            $0.id == mail.id && $0.receivedAt == mail.receivedAt && $0.isReusable
         }
         guard let item, let event = item.event, event.status == .pending, event.draft.isOver(at: now, calendar: calendar)
         else { return item }

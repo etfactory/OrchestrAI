@@ -29,6 +29,16 @@ struct Sidebar: View {
                 SidebarRow(target: .newChat(projectID: nil), selection: $selection) {
                     Label("새 채팅", systemImage: "square.and.pencil")
                 }
+                SidebarRow(target: .inbox, selection: $selection) {
+                    HStack {
+                        Label("승인함", systemImage: "tray")
+                        Spacer()
+                        if model.waitingCount > 0 {
+                            Text("\(model.waitingCount)").font(.caption.bold()).foregroundStyle(Theme.accent)
+                                .accessibilityLabel("확인할 메일 \(model.waitingCount)통")
+                        }
+                    }
+                }
 
                 sectionTitle("프로젝트", isOpen: $showsProjects) {
                     IconButton(title: "프로젝트 추가", systemImage: "plus") {
