@@ -4,8 +4,10 @@ import SwiftUI
 @main
 @MainActor
 final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private static let menuBarIconHeight: CGFloat = 14
     private let model = AppModel()
     private let popover = NSPopover()
+    private lazy var loginItem = LoginItem { [model] in model.notice = $0 }
     private var statusItem: NSStatusItem?
     private var hotKey: HotKey?
     private var window: NSWindow?
@@ -17,16 +19,19 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = MainMenu.make()
+        let isLoginLaunch = LoginItem.launchedApp
+        NSApp.mainMenu = MainMenu.make(loginItem: loginItem.makeMenuItem())
         popover.contentViewController = NSHostingController(
             rootView: QuickChatView(model: model) { [weak self] in self?.showMainWindow() })
         popover.behavior = .transient
         popover.appearance = NSAppearance(named: .darkAqua)
 
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "gearshape.2", accessibilityDescription: "OrchestrAI")
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = Self.menuBarIcon()
         item.button?.target = self
-        item.button?.action = #selector(togglePopover)
+        item.button?.action = #selector(clickStatusItem)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.toolTip = "클릭: 채팅 (⌥Space) · 오른쪽 클릭: 메인 창"
         statusItem = item
 
         let hotKey = HotKey { [weak self] in self?.togglePopover() }
@@ -34,7 +39,9 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.notice = "⌥Space 단축키를 다른 앱이 쓰고 있습니다. 메뉴 막대 아이콘으로 열어 주세요."
         }
         self.hotKey = hotKey
-        showMainWindow()
+        loginItem.setUp()
+        // At login only the menu bar icon appears.
+        if !isLoginLaunch { showMainWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -74,7 +81,25 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return window
     }
 
-    @objc private func togglePopover() {
+    /// The letters of the app icon. As a template, macOS colors them to suit the menu bar.
+    private static func menuBarIcon() -> NSImage? {
+        guard let file = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg"),
+            let image = NSImage(contentsOf: file), image.size.height > 0
+        else { return NSImage(systemSymbolName: "gearshape.2", accessibilityDescription: "OrchestrAI") }
+        image.size = NSSize(width: menuBarIconHeight * image.size.width / image.size.height, height: menuBarIconHeight)
+        image.isTemplate = true
+        image.accessibilityDescription = "OrchestrAI"
+        return image
+    }
+
+    /// A left click opens the small chat, a right click the main window.
+    @objc private func clickStatusItem() {
+        let event = NSApp.currentEvent
+        let isRightClick = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        isRightClick ? showMainWindow() : togglePopover()
+    }
+
+    private func togglePopover() {
         guard !popover.isShown else { return popover.performClose(nil) }
         guard let button = statusItem?.button else { return }
         NSApp.activate()
