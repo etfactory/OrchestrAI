@@ -19,10 +19,9 @@ struct Sidebar: View {
         // Drawn by hand: the system list adds its own disclosure arrows.
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                Text("OrchestrAI")
-                    .font(.title2.weight(.semibold))
+                LogoView(height: 30)
                     .padding(.horizontal, 8)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 20)
                 SidebarRow(target: .newChat(projectID: nil), selection: $selection) {
                     Label("새 채팅", systemImage: "square.and.pencil")
                 }
@@ -89,9 +88,8 @@ struct Sidebar: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
-                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HitAreaButtonStyle(minSize: 0))
         .accessibilityValue(isOpen ? "펼쳐짐" : "접힘")
         .contextMenu { projectMenu(project) }
 
@@ -141,13 +139,15 @@ struct Sidebar: View {
     }
 }
 
-/// A row with a quiet gray highlight in place of the system's blue one.
+/// A row that dims on hover. The open chat gets a quiet gray highlight in place of the system's blue one.
 private struct SidebarRow<Content: View>: View {
     let target: MainView.Selection
     @Binding var selection: MainView.Selection?
     @ViewBuilder let content: Content
 
     private var isSelected: Bool { selection == target }
+    /// The start screen speaks for itself, so the top "새 채팅" row stays plain.
+    private var isHighlighted: Bool { isSelected && target != .newChat(projectID: nil) }
 
     var body: some View {
         Button { selection = target } label: {
@@ -155,10 +155,9 @@ private struct SidebarRow<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
-                .background(.white.opacity(isSelected ? 0.14 : 0), in: .rect(cornerRadius: 8))
-                .contentShape(.rect)
+                .background(.white.opacity(isHighlighted ? 0.14 : 0), in: .rect(cornerRadius: 8))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HitAreaButtonStyle(minSize: 0))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

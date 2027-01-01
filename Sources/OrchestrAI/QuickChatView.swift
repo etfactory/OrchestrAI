@@ -9,7 +9,7 @@ struct QuickChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("OrchestrAI").font(.headline)
+                LogoView(height: 24)
                 Spacer()
                 IconButton(title: "새 채팅", systemImage: "square.and.pencil") { chatID = nil }
                 IconButton(

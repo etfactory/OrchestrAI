@@ -1,0 +1,86 @@
+# OrchestrAI
+
+Mac 안에서만 작동하는 개인 AI 비서입니다. 공개 모델 Gemma 4 12B를 Mac에서 직접 실행하므로 대화와 메일 내용이 외부 서버로 나가지 않습니다.
+
+![OrchestrAI 메인 화면](docs/screenshot.png)
+
+## 할 수 있는 일
+
+- **메일 정리**: Mail 앱의 최근 24시간 받은 메일(최대 20통)을 읽고 중요도, 요약, 할 일을 보여 줍니다.
+- **일정 추가**: "내일 오후 3시 치과 예약 추가해줘"처럼 말하면 일정 카드를 만듭니다. 확인 버튼을 눌러야 캘린더에 저장됩니다.
+- **대화**: 채팅을 프로젝트별로 나눠 관리합니다.
+- **빠른 호출**: 메뉴 막대 아이콘이나 `⌥Space`로 작은 채팅 창을 엽니다.
+
+메일을 보내거나 기존 일정을 읽는 기능은 없습니다.
+
+## 필요한 것
+
+- Apple Silicon Mac, macOS 15 이상
+- 메모리 24GB 권장 (모델 실행 중 최대 약 8GB 사용)
+- 저장 공간 약 7GB (모델)
+- Swift 6.2 이상을 포함한 Xcode와 Metal Toolchain
+
+M4 Pro, 메모리 24GB, macOS 27에서만 시험했습니다.
+
+## 설치
+
+Metal Toolchain이 없다면 먼저 설치합니다.
+
+```bash
+xcodebuild -downloadComponent MetalToolchain
+```
+
+모델을 내려받습니다(약 6.8GB). 인터넷은 이 단계와 첫 빌드에서만 필요합니다.
+
+```bash
+scripts/download-model.sh
+```
+
+앱을 빌드하고 실행합니다.
+
+```bash
+scripts/build-app.sh
+```
+
+```bash
+open dist/OrchestrAI.app
+```
+
+첫 응답은 모델을 불러오느라 10초쯤 걸립니다. 5분 동안 쓰지 않으면 모델을 메모리에서 내립니다.
+
+캘린더와 Mail 권한은 해당 기능을 처음 쓸 때 macOS가 묻습니다. 기본 빌드는 임시 서명을 쓰므로 다시 빌드하면 권한을 또 물을 수 있습니다. 서명 인증서가 있다면 `SIGN_IDENTITY="인증서 이름" scripts/build-app.sh`로 빌드하세요.
+
+## 개인정보와 보안
+
+- **네트워크 차단**: 앱과 메일 도우미 모두 App Sandbox에서 실행되며 네트워크 권한이 없습니다.
+- **메일**: 본문은 저장하지 않습니다. 보낸 사람, 제목, 요약은 채팅 기록에 남습니다.
+- **캘린더**: 쓰기 전용 권한만 요청하므로 기존 일정을 읽을 수 없습니다.
+- **메일 속 지시**: 메일 내용은 화면에 보여 주는 데만 쓰며, 메일에 적힌 지시로 기능을 실행하지 않습니다.
+
+알아둘 한계도 있습니다.
+
+- 채팅 기록은 앱 전용 폴더에 **암호화하지 않은** JSON 파일로 저장됩니다.
+- macOS의 Mail 권한은 읽기 전용으로 좁힐 수 없습니다. 읽기만 하는 것은 [고정된 스크립트](Sources/OrchestrAIMailReader/MailScript.swift)로 지킵니다.
+- AI의 요약과 날짜 해석은 틀릴 수 있습니다. 중요한 내용은 원문을 확인하세요.
+
+## 구조
+
+| 폴더 | 역할 |
+|---|---|
+| `Sources/OrchestrAI` | 화면, 캘린더, 단축키 |
+| `Sources/OrchestrAIMailReader` | Mail에 접근하는 유일한 도우미 |
+| `Sources/OrchestrAICore` | 요청 해석, 메일 요약, 채팅 저장 |
+| `Sources/OrchestrAILLM` | Gemma 4 실행 |
+| `Sources/OrchestrAIEval` | 예시 문장으로 실제 모델을 시험하는 도구 |
+
+테스트는 모델 없이 실행됩니다.
+
+```bash
+swift test --build-system native --scratch-path .build/native
+```
+
+## 사용한 것
+
+- 모델: [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) (Apache 2.0)의 [4비트 변환본](https://huggingface.co/mlx-community/gemma-4-12B-it-4bit). 이 저장소에는 들어 있지 않습니다.
+- [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) (MIT)
+- [swift-transformers](https://github.com/huggingface/swift-transformers) (Apache 2.0)

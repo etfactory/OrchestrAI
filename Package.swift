@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .executable(name: "OrchestrAI", targets: ["OrchestrAI"]),
+        .executable(name: "OrchestrAIMailReader", targets: ["OrchestrAIMailReader"]),
         .executable(name: "orchestrai-eval", targets: ["OrchestrAIEval"]),
     ],
     dependencies: [
@@ -24,6 +25,7 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .executableTarget(name: "OrchestrAI", dependencies: ["OrchestrAICore", "OrchestrAILLM"]),
+        .executableTarget(name: "OrchestrAIMailReader", dependencies: ["OrchestrAICore"]),
         .executableTarget(name: "OrchestrAIEval", dependencies: ["OrchestrAICore", "OrchestrAILLM"]),
         .testTarget(name: "OrchestrAICoreTests", dependencies: ["OrchestrAICore"]),
     ]

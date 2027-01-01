@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Makes the whole padded area clickable, not only the drawn pixels, and lights it up on hover.
+/// Makes the whole padded area clickable, not only the drawn pixels, and dims the label on hover.
 struct HitAreaButtonStyle: ButtonStyle {
     var minSize: CGFloat = 30
     var horizontalPadding: CGFloat = 0
@@ -11,15 +11,14 @@ struct HitAreaButtonStyle: ButtonStyle {
         configuration.label
             .padding(.horizontal, horizontalPadding)
             .frame(minWidth: minSize, minHeight: minSize)
-            .background(.white.opacity(highlight(isPressed: configuration.isPressed)), in: .rect(cornerRadius: 8))
             .contentShape(.rect)
-            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(labelOpacity(isPressed: configuration.isPressed))
             .onHover { isHovered = $0 }
     }
 
-    private func highlight(isPressed: Bool) -> Double {
-        guard isEnabled else { return 0 }
-        return isPressed ? 0.2 : isHovered ? 0.1 : 0
+    private func labelOpacity(isPressed: Bool) -> Double {
+        guard isEnabled else { return 0.4 }
+        return isPressed ? 0.4 : isHovered ? 0.6 : 1
     }
 }
 

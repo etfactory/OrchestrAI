@@ -79,6 +79,11 @@ private struct MessageRow: View {
 }
 
 struct Composer: View {
+    /// Lines the text up with the drawn mail icon, which sits inside its larger click area.
+    private static let textInset: CGFloat = 9
+    /// Gives the send button the same visible margin on the right.
+    private static let sendInset: CGFloat = 5
+
     let isWorking: Bool
     /// Only the chat that is waiting for an answer can stop it.
     let canCancel: Bool
@@ -97,6 +102,8 @@ struct Composer: View {
                 .lineLimit(1...6)
                 .focused($isFocused)
                 .onSubmit(send)
+                .padding(.horizontal, Self.textInset)
+                .padding(.top, 6)
             HStack {
                 Button("메일 정리", systemImage: "envelope") { onSend("오늘 온 메일 정리해줘") }
                     .foregroundStyle(Theme.accent)
@@ -110,6 +117,7 @@ struct Composer: View {
                         .disabled(!canSend)
                 }
             }
+            .padding(.trailing, Self.sendInset)
         }
         .padding(14)
         .background { InputBackdrop(color: .black.opacity(0.55), cornerRadius: 20) { isFocused = true } }

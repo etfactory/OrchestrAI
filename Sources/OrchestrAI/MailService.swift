@@ -13,72 +13,53 @@ enum MailError: LocalizedError {
     }
 }
 
-/// Reads the newest inbox mail of the last day from the Mail app.
-///
-/// macOS permission for Mail covers everything Mail can do, so reading only is a promise kept by this
-/// script. Keep it constant: never build it from user, model, or mail text.
+/// Asks the mail helper for the newest inbox mail of the last day.
 struct MailService: Sendable {
-    private static let maxMessages = 20
     private static let notPermittedCode = "-1743"
     private static let maxErrorLength = 200
 
-    private static let source = """
-        const mail = Application("Mail");
-        const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const recent = mail.inbox.messages.whose({ dateReceived: { _greaterThan: cutoff } });
-        const dates = recent.dateReceived();
-        const found = recent();
-        const newest = found
-            .map((message, index) => ({ message, date: dates[index] }))
-            .sort((a, b) => b.date - a.date)
-            .slice(0, \(maxMessages));
-        const read = (get) => { try { return String(get() ?? ""); } catch { return ""; } };
-        JSON.stringify({
-            total: found.length,
-            mails: newest.map(({ message, date }) => ({
-                id: String(message.id()),
-                sender: read(() => message.sender()),
-                subject: read(() => message.subject()),
-                date: date.toISOString(),
-                body: read(() => message.content()).slice(0, \(Prompts.maxMailBodyLength)),
-            })),
-        });
-        """
-
-    /// Runs in a helper process, so a slow Mail cannot freeze the app and cancelling stops the read.
+    /// The helper is a separate process, so a slow Mail cannot freeze the app and cancelling stops the read.
     func recentMessages() async throws -> MailBatch {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-l", "JavaScript", "-e", Self.source]
-        let output = Pipe()
-        let errors = Pipe()
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
+        // Safe to share: XPC connections may be used and invalidated from any thread.
+        nonisolated(unsafe) let connection = NSXPCConnection(serviceName: MailReader.serviceName)
+        connection.remoteObjectInterface = NSXPCInterface(with: MailReading.self)
+        connection.resume()
+        defer { connection.invalidate() }
 
-        let (data, errorData) = await withTaskCancellationHandler {
-            async let data = Self.readToEnd(output)
-            async let errorData = Self.readToEnd(errors)
-            return await (data, errorData)
-        } onCancel: {
-            process.terminate()
+        do {
+            let json = try await withTaskCancellationHandler {
+                try await Self.read(over: connection)
+            } onCancel: {
+                connection.invalidate()
+            }
+            return try MailBatch(json: json)
+        } catch {
+            // Cancelling also fails the read; report it as a cancellation, not as a Mail problem.
+            try Task.checkCancellation()
+            throw error
         }
-        try Task.checkCancellation()
-        process.waitUntilExit()
-
-        guard process.terminationStatus == 0 else {
-            let detail = String(decoding: errorData, as: UTF8.self)
-            throw detail.contains(Self.notPermittedCode)
-                ? MailError.accessDenied : MailError.scriptFailed(String(detail.prefix(Self.maxErrorLength)))
-        }
-        return try MailBatch(json: data)
     }
 
-    private static func readToEnd(_ pipe: Pipe) async -> Data {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: pipe.fileHandleForReading.readDataToEndOfFile())
+    /// XPC calls exactly one of the two handlers, once.
+    private static func read(over connection: NSXPCConnection) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+                continuation.resume(throwing: failure(error.localizedDescription))
+            }
+            guard let reader = proxy as? MailReading else {
+                return continuation.resume(throwing: failure("Mail helper is unavailable"))
+            }
+            reader.readRecentMail { json, detail in
+                if let json {
+                    continuation.resume(returning: json)
+                } else {
+                    continuation.resume(throwing: failure(detail ?? "No reply"))
+                }
             }
         }
+    }
+
+    private static func failure(_ detail: String) -> MailError {
+        detail.contains(notPermittedCode) ? .accessDenied : .scriptFailed(String(detail.prefix(maxErrorLength)))
     }
 }
