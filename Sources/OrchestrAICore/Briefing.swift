@@ -30,6 +30,18 @@ public struct Announcement: Equatable, Sendable {
         self.init(title: "중요한 메일 \(items.count)통", body: Self.list(subjects))
     }
 
+    /// 알릴 약속이 없으면 nil.
+    public init?(reminding promises: [Promise], at now: Date, calendar: Calendar) {
+        guard let first = promises.first else { return nil }
+        guard promises.count > 1 else {
+            let due = first.dueText(at: now, calendar: calendar).map { "\($0)까지" }
+            let details = [due, first.recipient.nonBlank].compactMap(\.self)
+            self.init(title: "지킬 약속: \(first.title)", body: details.joined(separator: " · "))
+            return
+        }
+        self.init(title: "지킬 약속 \(promises.count)건", body: Self.list(promises.map(\.title)))
+    }
+
     static func list(_ names: [String]) -> String {
         let shown = names.prefix(maxListed).joined(separator: ", ")
         return names.count > maxListed ? "\(shown) 외 \(names.count - maxListed)건" : shown
@@ -49,10 +61,16 @@ extension ChatLibrary {
 
     /// 알릴 것이 없으면 nil. 이 앱에서 다룬 일정만 안다.
     /// OrchestrAI는 캘린더를 읽을 수 없다.
-    public func briefing(at now: Date, calendar: Calendar) -> Announcement? {
+    public func briefing(at now: Date, calendar: Calendar, includesPromises: Bool = false) -> Announcement? {
         let waiting = inbox.count { $0.needsDecision(at: now, calendar: calendar) }
         let days = [("오늘", now), ("내일", calendar.date(byAdding: .day, value: 1, to: now) ?? now)]
-        let lines = (waiting > 0 ? ["확인할 메일 \(waiting)통"] : []) + days.compactMap { name, day in
+        let pressing = includesPromises ? pressingPromises(at: now, calendar: calendar) : []
+        let promises = pressing.map {
+            "\($0.title)(\($0.dueText(at: now, calendar: calendar) ?? ""))"
+        }
+        let counted = (waiting > 0 ? ["확인할 메일 \(waiting)통"] : [])
+            + (promises.isEmpty ? [] : ["지킬 약속: \(Announcement.list(promises))"])
+        let lines = counted + days.compactMap { name, day in
             let names = events(on: day, now: now, calendar: calendar).map { Self.label(for: $0, calendar: calendar) }
             return names.isEmpty ? nil : "\(name): \(Announcement.list(names))"
         }
@@ -72,9 +90,7 @@ extension ChatLibrary {
         // 메일에서 찾았지만 사용자가 아직 캘린더에 추가하지 않은 일정.
         let mark = event.status == .pending ? "(미확인)" : ""
         guard !draft.isAllDay else { return draft.title + mark }
-        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: .korean)
-        style.timeZone = calendar.timeZone
-        return "\(draft.title)\(mark) \(draft.start.formatted(style))"
+        return "\(draft.title)\(mark) \(draft.start.koreanTime(calendar: calendar))"
     }
 }
 

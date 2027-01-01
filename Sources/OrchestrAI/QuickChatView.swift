@@ -47,7 +47,7 @@ struct QuickChatView: View {
         let isOpen = model.quickTab == .inbox
         let count = model.waitingCount
         return IconButton(
-            title: isOpen ? "채팅으로 돌아가기" : count > 0 ? "승인함 열기, \(count)통 대기 중" : "승인함 열기",
+            title: isOpen ? "채팅으로 돌아가기" : count > 0 ? "승인함 열기, \(count)건 대기 중" : "승인함 열기",
             systemImage: isOpen ? "bell.fill" : "bell"
         ) { model.quickTab = isOpen ? .chat : .inbox }
             .overlay(alignment: .topTrailing) {

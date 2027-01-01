@@ -29,4 +29,7 @@ public struct MailBatch: Sendable {
             MailMessage(id: $0.id, sender: $0.sender, subject: $0.subject, receivedAt: $0.date, body: $0.body)
         }
     }
+
+    /// 요약했던 바로 그 메일. Mail이 같은 번호를 다른 메일에 다시 쓸 수 있어 받은 시각도 확인한다.
+    public func message(for item: MailDigestItem) -> MailMessage? { messages.first { $0.isSameMail(as: item) } }
 }

@@ -28,8 +28,8 @@ public struct GenerationTiming: Sendable {
 /// 앱 안에서 Gemma 4를 실행한다. 처음 쓸 때 모델을 불러오고, 한동안 쓰지 않으면 내려놓는다.
 public actor GemmaEngine: OrchestrAICore.LanguageModel {
     private static let idleTimeout: Duration = .seconds(300)
-    /// 요청, 답변, 그리고 오늘과 어제의 메일.
-    private static let maxPrimedSessions = 4
+    /// 요청, 답변, 오늘과 어제 받은 메일, 보낸 메일, 그리고 답장 초안.
+    private static let maxPrimedSessions = 6
     private let folder: URL
     private let onTiming: (@Sendable (GenerationTiming) -> Void)?
     /// 지시문만 읽어 둔 세션. 가장 새것이 마지막에 온다.

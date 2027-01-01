@@ -35,7 +35,7 @@ struct Sidebar: View {
                         Spacer()
                         if model.waitingCount > 0 {
                             Text("\(model.waitingCount)").font(.caption.bold()).foregroundStyle(Theme.accent)
-                                .accessibilityLabel("확인할 메일 \(model.waitingCount)통")
+                                .accessibilityLabel("확인할 항목 \(model.waitingCount)건")
                         }
                     }
                 }

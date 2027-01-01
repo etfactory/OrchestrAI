@@ -28,8 +28,12 @@ extension AppModel {
     /// 어떤 모습인지 볼 수 있도록 브리핑을 바로 보여 준다.
     func previewBriefing() async {
         guard await mayNotify() else { return }
-        let briefing = library.briefing(at: .now, calendar: calendar)
+        let briefing = currentBriefing
         await notify(briefing ?? Announcement.nothingToReport, id: Self.briefingID)
+    }
+
+    private var currentBriefing: Announcement? {
+        library.briefing(at: .now, calendar: calendar, includesPromises: alerts.tracksPromises)
     }
 
     var isBriefingDue: Bool {
@@ -50,7 +54,7 @@ extension AppModel {
         await mailTask?.value
         guard activity == nil else { return }
         alerts.lastBriefing = .now
-        guard let briefing = library.briefing(at: .now, calendar: calendar) else { return }
+        guard let briefing = currentBriefing else { return }
         await notify(briefing, id: Self.briefingID)
     }
 
@@ -60,7 +64,7 @@ extension AppModel {
         await notify(announcement)
     }
 
-    private func notify(_ announcement: Announcement, id: String = UUID().uuidString) async {
+    func notify(_ announcement: Announcement, id: String = UUID().uuidString) async {
         do {
             try await notifier.show(announcement, id: id)
         } catch {
@@ -68,7 +72,7 @@ extension AppModel {
         }
     }
 
-    private func mayNotify() async -> Bool {
+    func mayNotify() async -> Bool {
         do {
             if try await notifier.requestPermission() { return true }
             notice = "알림이 꺼져 있습니다. 시스템 설정 > 알림 > OrchestrAI에서 허용해 주세요."

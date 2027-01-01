@@ -9,7 +9,8 @@ extension AppModel {
     var isBusy: Bool { activity != nil || mailTask != nil }
     /// 화면이 지켜보는 시계를 쓰므로, 일정이 지나가도 개수가 줄어든다.
     var waitingMail: [InboxItem] { library.inbox.filter { $0.needsDecision(at: clock, calendar: calendar) } }
-    var waitingCount: Int { waitingMail.count }
+    /// 사용자가 지금 봐야 하는 메일과 약속의 수.
+    var waitingCount: Int { waitingMail.count + pressingPromises.count }
 
     func finishMail(_ id: String) { commit(library.finishingMail(id)) }
 
@@ -18,6 +19,7 @@ extension AppModel {
         Task {
             while !Task.isCancelled {
                 clock = .now
+                await remindPromises()
                 if isBriefingDue {
                     await showBriefing()
                 } else if isAutomatic, AutomationRule.isDue(lastCheck: lastMailCheck, now: .now), MacConditions.now.allowWork {
@@ -45,7 +47,9 @@ extension AppModel {
             }
             do {
                 // 중단되면 확인 시각을 남기지 않아, 다음 기회에 나머지를 이어서 처리한다.
-                if try await summarizeNewMail(while: mayContinue) { lastMailCheck = .now }
+                if try await summarizeNewMail(while: mayContinue), try await findPromises(while: mayContinue) {
+                    lastMailCheck = .now
+                }
             } catch {
                 if !Task.isCancelled {
                     lastMailCheck = .now
@@ -59,7 +63,7 @@ extension AppModel {
 
     /// 한 통씩 처리하고 결과를 바로 저장하므로, 멈춰도 잃는 것이 없다. 도중에 멈추면 false를 돌려준다.
     private func summarizeNewMail(while mayContinue: @MainActor () -> Bool) async throws -> Bool {
-        let batch = try await mailService.recentMessages()
+        let batch = try await mailService.messages(from: .received)
         try Task.checkCancellation()
         let mails = batch.messages.filter(library.needsSummary)
         let digester = MailDigester(model: engine, calendar: calendar)

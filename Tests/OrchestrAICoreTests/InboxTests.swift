@@ -63,7 +63,7 @@ struct InboxTests {
         let mail = Fixture.mail(id: "1")
         var library = ChatLibrary()
         #expect(library.needsSummary(mail))
-        for _ in 0..<InboxItem.maxAttempts {
+        for _ in 0..<ModelRetry.maxAttempts {
             #expect(library.needsSummary(mail))
             library = library.receiving([item("1", .failed)], now: now)
         }

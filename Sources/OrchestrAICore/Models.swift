@@ -19,7 +19,7 @@ public struct EventDraft: Codable, Equatable, Sendable {
     public var isValid: Bool { title.nonBlank != nil && (isAllDay ? end >= start : end > start) }
 
     func isOver(at now: Date, calendar: Calendar) -> Bool {
-        isAllDay ? end < calendar.startOfDay(for: now) : end <= now
+        end.isOver(isAllDay: isAllDay, at: now, calendar: calendar)
     }
 
     public func with(title: String? = nil, end: Date? = nil, location: String? = nil) -> EventDraft {
@@ -44,6 +44,13 @@ public struct EventDraft: Codable, Equatable, Sendable {
     }
 }
 
+extension Date {
+    /// 시각이 없는 날짜는 그날이 끝나야 지난 것으로 본다.
+    func isOver(isAllDay: Bool, at now: Date, calendar: Calendar) -> Bool {
+        isAllDay ? self < calendar.startOfDay(for: now) : self <= now
+    }
+}
+
 public enum AgentIntent: Equatable, Sendable {
     case addEvent(EventDraft)
     case summarizeMail
@@ -65,8 +72,10 @@ extension MailDigestItem: MailIdentity {}
 
 public struct MailMessage: Equatable, Identifiable, Sendable {
     public let id: String
+    /// 보낸 메일이면 받는 사람.
     public let sender: String
     public let subject: String
+    /// 보낸 메일이면 보낸 시각.
     public let receivedAt: Date
     public let body: String
 
@@ -148,6 +157,11 @@ public enum AgentError: LocalizedError, Equatable {
         case .invalidTime: "시간을 알 수 없습니다. 예: 오후 3시"
         }
     }
+}
+
+/// 끝내 읽히지 않는 메일도 있으므로, 모델이 무한히 시도하지 않게 한다.
+enum ModelRetry {
+    static let maxAttempts = 3
 }
 
 public protocol LanguageModel: Sendable {

@@ -100,23 +100,39 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
     public let chats: [Chat]
     /// 채팅을 삭제해도 결정한 내용을 잊지 않도록 채팅과 따로 둔다.
     public let inbox: [InboxItem]
+    /// 보낸 메일에서 찾은 약속과, 이미 찾아본 메일의 기록.
+    public let promises: [Promise]
+    let sentLog: [SentRecord]
 
-    public init(projects: [Project] = [], chats: [Chat] = [], inbox: [InboxItem] = []) {
+    public init(projects: [Project] = [], chats: [Chat] = []) {
+        self.init(projects: projects, chats: chats, inbox: [], promises: [], sentLog: [])
+    }
+
+    private init(projects: [Project], chats: [Chat], inbox: [InboxItem], promises: [Promise], sentLog: [SentRecord]) {
         self.projects = projects
         self.chats = chats
         self.inbox = inbox
+        self.promises = promises
+        self.sentLog = sentLog
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         projects = try container.decode([Project].self, forKey: .projects)
         chats = try container.decode([Chat].self, forKey: .chats)
-        // 승인함이 생기기 전에 저장한 파일에는 없다.
+        // 아래 항목은 그 기능이 생기기 전에 저장한 파일에는 없다.
         inbox = try container.decodeIfPresent([InboxItem].self, forKey: .inbox) ?? []
+        promises = try container.decodeIfPresent([Promise].self, forKey: .promises) ?? []
+        sentLog = try container.decodeIfPresent([SentRecord].self, forKey: .sentLog) ?? []
     }
 
-    func with(projects: [Project]? = nil, chats: [Chat]? = nil, inbox: [InboxItem]? = nil) -> ChatLibrary {
-        ChatLibrary(projects: projects ?? self.projects, chats: chats ?? self.chats, inbox: inbox ?? self.inbox)
+    func with(
+        projects: [Project]? = nil, chats: [Chat]? = nil, inbox: [InboxItem]? = nil, promises: [Promise]? = nil,
+        sentLog: [SentRecord]? = nil
+    ) -> ChatLibrary {
+        ChatLibrary(
+            projects: projects ?? self.projects, chats: chats ?? self.chats, inbox: inbox ?? self.inbox,
+            promises: promises ?? self.promises, sentLog: sentLog ?? self.sentLog)
     }
 
     public func chat(_ id: UUID) -> Chat? { chats.first { $0.id == id } }

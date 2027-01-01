@@ -46,6 +46,18 @@ extension Locale {
     public static let korean = Locale(identifier: "ko_KR")
 }
 
+extension Date {
+    func korean(_ style: Date.FormatStyle, calendar: Calendar) -> String {
+        var style = style.locale(.korean)
+        style.timeZone = calendar.timeZone
+        return formatted(style)
+    }
+
+    func koreanTime(calendar: Calendar) -> String {
+        korean(Date.FormatStyle(date: .omitted, time: .shortened), calendar: calendar)
+    }
+}
+
 extension String {
     /// 앞뒤 공백을 뺀 글. 남는 것이 없으면 nil.
     public var nonBlank: String? {

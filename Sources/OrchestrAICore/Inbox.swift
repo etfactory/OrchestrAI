@@ -2,8 +2,6 @@ import Foundation
 
 /// 사용자의 결정을 기다리거나 이미 결정한 메일 요약.
 public struct InboxItem: Codable, Equatable, Identifiable, Sendable {
-    /// 끝내 읽히지 않는 메일도 있으므로, 모델이 무한히 시도하지 않게 한다.
-    static let maxAttempts = 3
     fileprivate static let day: TimeInterval = 24 * 60 * 60
 
     public let mail: MailDigestItem
@@ -46,7 +44,7 @@ public struct InboxItem: Codable, Equatable, Identifiable, Sendable {
 
 extension ChatLibrary {
     /// 처리한 메일을 기억하는 기간. 메일은 최근 하루치만 읽으므로 중복을 막기에 충분하다.
-    private static let memory: TimeInterval = 7 * InboxItem.day
+    static let memory: TimeInterval = 7 * InboxItem.day
 
     /// 새 요약을 끝에 붙여, 화면에 이미 있는 것이 움직이지 않게 한다.
     /// 이미 있는 메일은 사용자의 수정과 결정을 유지한다.
@@ -74,7 +72,7 @@ extension ChatLibrary {
     /// 자동 처리에서 이 메일에 모델을 쓸 필요가 있는지 여부.
     public func needsSummary(_ mail: MailMessage) -> Bool {
         guard let known = inbox.first(where: { $0.mail.isSameMail(as: mail) }) else { return true }
-        return known.needsRetry && known.attempts < InboxItem.maxAttempts
+        return known.needsRetry && known.attempts < ModelRetry.maxAttempts
     }
 
     func replacingInboxEvent(of mailID: String?, with event: EventProposal) -> ChatLibrary {

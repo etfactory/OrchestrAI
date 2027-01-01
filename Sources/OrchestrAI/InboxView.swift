@@ -10,6 +10,9 @@ struct InboxView: View {
     /// 결정한 메일은 화면을 다시 열 때까지 제자리에 둔다. 그러지 않으면 다음 카드가
     /// 포인터 밑으로 올라와, 두 번 눌렀을 때 엉뚱한 일정을 추가할 수 있다.
     @State private var shownIDs: [String] = []
+    /// 화면을 열 때 있던 약속은 메일 위에, 그 뒤에 찾은 약속은 메일 아래에 둔다. 카드가 밀리지 않게 하기 위해서다.
+    @State private var knownPromiseIDs: [String] = []
+    @State private var newPromiseIDs: [String] = []
     @State private var showsRest = false
 
     private var waitingIDs: [String] { model.waitingMail.map(\.id) }
@@ -17,21 +20,34 @@ struct InboxView: View {
     private var shown: [InboxItem] { shownIDs.compactMap { id in model.library.inbox.first { $0.id == id } } }
     private var rest: [InboxItem] { model.library.inbox.filter { !shownIDs.contains($0.id) }.reversed() }
 
+    private var openPromiseIDs: [String] { model.library.openPromises.map(\.id) }
+    private var unreadSentCount: Int { model.library.unreadSentCount + model.skippedSentCount }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                promiseSection(knownPromiseIDs, title: "내가 한 약속")
                 if shown.isEmpty {
                     Text("확인할 메일이 없습니다.").foregroundStyle(.secondary)
                 }
                 ForEach(shown) { InboxCard(model: model, item: $0) }
+                // 메일을 정리하는 동안은 위쪽 카드가 늘어나 이 자리가 밀리므로 누르지 못하게 한다.
+                promiseSection(newPromiseIDs, title: "새로 찾은 약속").disabled(model.mailTask != nil)
                 if !rest.isEmpty { restSection }
             }
             .frame(maxWidth: Self.maxWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
             .padding(isCompact ? 14 : 24)
         }
-        .onAppear { shownIDs = waitingIDs }
+        .onAppear {
+            shownIDs = waitingIDs
+            knownPromiseIDs = openPromiseIDs
+            newPromiseIDs = []
+        }
+        .onChange(of: openPromiseIDs) {
+            newPromiseIDs += openPromiseIDs.filter { !(knownPromiseIDs + newPromiseIDs).contains($0) }
+        }
         .onChange(of: waitingIDs) { shownIDs += waitingIDs.filter { !shownIDs.contains($0) } }
     }
 
@@ -47,7 +63,7 @@ struct InboxView: View {
                 }
             }
             if !isCompact {
-                Toggle("새 메일 자동 처리", isOn: $model.isAutomatic).toggleStyle(.switch)
+                SettingRow(title: "새 메일 자동 처리", isOn: $model.isAutomatic)
                 Text("전원이 연결되어 있고 Mail이 열려 있으면, Mac을 2분 넘게 쓰지 않을 때 새 메일을 정리합니다.")
                     .font(.caption).foregroundStyle(.secondary)
                 AlertControls(model: model)
@@ -60,6 +76,18 @@ struct InboxView: View {
                 Text("마지막 확인: \(last.formatted(date: .omitted, time: .shortened))")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if model.alerts.tracksPromises, unreadSentCount > 0 {
+                Text("보낸 메일 \(unreadSentCount)통은 약속이 있는지 읽지 못했습니다.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private func promiseSection(_ ids: [String], title: String) -> some View {
+        let promises = ids.compactMap { id in model.library.promises.first { $0.id == id } }
+        if model.alerts.tracksPromises, !promises.isEmpty {
+            Text(title).font(.headline).foregroundStyle(.secondary)
+            ForEach(promises) { PromiseCard(model: model, promise: $0) }
         }
     }
 
@@ -69,7 +97,16 @@ struct InboxView: View {
         }
         .buttonStyle(HitAreaButtonStyle())
         .foregroundStyle(.secondary)
-        if showsRest { ForEach(rest) { DigestRow(item: $0.mail).opacity(0.7) } }
+        if showsRest {
+            ForEach(rest) { item in
+                // 처리한 메일이라도 쓰던 답장이 있으면 이어서 쓸 수 있게 한다.
+                if model.replies[item.id] != nil {
+                    InboxCard(model: model, item: item)
+                } else {
+                    DigestRow(item: item.mail).opacity(0.7)
+                }
+            }
+        }
     }
 }
 
@@ -90,20 +127,46 @@ private struct AlertControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("중요한 메일 알림", isOn: Binding(
-                get: { alerts.alertsUrgentMail }, set: { isOn in Task { await model.setUrgentAlerts(isOn) } }))
+            SettingRow(title: "중요한 메일 알림", isOn: binding(\.alertsUrgentMail, model.setUrgentAlerts))
                 .disabled(!model.isAutomatic)
                 .help("자동 처리 중에 급한 메일을 찾으면 알립니다")
-            HStack {
-                Toggle("아침 브리핑", isOn: Binding(
-                    get: { alerts.showsBriefing }, set: { isOn in Task { await model.setBriefing(isOn) } }))
-                    .help("정한 시각이 지나고 Mac을 쓰기 시작하면 한 번 알립니다")
-                DatePicker("브리핑 시각", selection: time, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
+            SettingRow(title: "보낸 메일의 약속 추적", isOn: binding(\.tracksPromises, model.setTracksPromises))
+                .help("메일을 정리할 때 최근 3일 동안 보낸 메일도 읽고, 하겠다고 한 일을 기한 전에 알립니다")
+            SettingRow(title: "아침 브리핑", isOn: binding(\.showsBriefing, model.setBriefing)) {
                 Button("미리 보기") { Task { await model.previewBriefing() } }
+                DatePicker("브리핑 시각", selection: time, displayedComponents: .hourAndMinute).labelsHidden()
             }
+            .help("정한 시각이 지나고 Mac을 쓰기 시작하면 한 번 알립니다")
         }
-        .toggleStyle(.switch)
+    }
+
+    /// 켤 때 알림 권한을 물을 수 있어서, 값을 바로 바꾸지 않고 모델에 맡긴다.
+    private func binding(
+        _ setting: KeyPath<AlertSettings, Bool>, _ change: @escaping @MainActor (Bool) async -> Void
+    ) -> Binding<Bool> {
+        Binding(get: { alerts[keyPath: setting] }, set: { isOn in Task { await change(isOn) } })
+    }
+}
+
+/// 이름은 왼쪽 끝, 토글은 오른쪽 끝에 두는 설정 한 줄. 딸린 설정은 토글 바로 왼쪽에 온다.
+private struct SettingRow<Extra: View>: View {
+    let title: String
+    @Binding var isOn: Bool
+    @ViewBuilder var extra: Extra
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(title)
+            Spacer()
+            extra
+            Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden()
+        }
+    }
+}
+
+extension SettingRow where Extra == EmptyView {
+    init(title: String, isOn: Binding<Bool>) {
+        self.init(title: title, isOn: isOn) {}
     }
 }
 
@@ -111,6 +174,7 @@ private struct InboxCard: View {
     let model: AppModel
     let item: InboxItem
 
+    private var reply: ReplyDraft? { model.replies[item.id] }
     /// 아직 결정하지 않은 일정이나 방금 결정한 일정.
     private var event: EventProposal? {
         item.openEvent(at: .now, calendar: model.calendar) ?? item.mail.event.flatMap { $0.status == .pending ? nil : $0 }
@@ -124,9 +188,12 @@ private struct InboxCard: View {
             }
             if item.isDone {
                 Label("확인했습니다", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
-            } else if event == nil {
-                Button("확인했어요") { model.finishMail(item.id) }
             }
+            HStack {
+                if !item.isDone, event == nil { Button("확인했어요") { model.finishMail(item.id) } }
+                Button(reply?.isOpen == true ? "답장 접기" : "답장 초안") { model.toggleReply(to: item.id) }
+            }
+            if let reply, reply.isOpen { ReplyView(model: model, item: item.mail, reply: reply) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

@@ -7,7 +7,8 @@ import Observation
 @Observable
 final class AppModel {
     struct Activity {
-        let chatID: UUID
+        /// 채팅이 아니라 답장 초안을 쓰는 중이면 nil.
+        let chatID: UUID?
         let status: String
         /// 지금까지 쓴 답. 끝나거나 멈추면 채팅에 들어간다.
         var partial: ChatMessage?
@@ -43,7 +44,11 @@ final class AppModel {
         didSet { UserDefaults.standard.set(isAutomatic, forKey: Self.automaticKey) }
     }
     let alerts = AlertSettings()
+    /// 너무 많아서 읽지 못한 보낸 메일의 수.
+    var skippedSentCount = 0
     let notifier = Notifier()
+    /// 메일 번호별 답장 초안.
+    var replies: [String: ReplyDraft] = [:]
     private static let automaticKey = "summarizesMailAutomatically"
 
     private var task: Task<Void, Never>?
@@ -76,11 +81,7 @@ final class AppModel {
         let history = chat.messages
         commit(library.saving(chat.appending(ChatMessage(role: .user, content: .text(text)))))
 
-        activity = Activity(chatID: chat.id, status: "생각하는 중…")
-        let pausedMail = mailTask
-        pausedMail?.cancel()
-        task = Task {
-            await pausedMail?.value
+        run(Activity(chatID: chat.id, status: "생각하는 중…")) { [self] in
             do {
                 let content = try await answer(text, history: history, chatID: chat.id)
                 guard !Task.isCancelled else { return }
@@ -90,16 +91,36 @@ final class AppModel {
                 keepPartialAnswer()
                 append(.failure(error.localizedDescription), to: activity?.chatID ?? chat.id)
             }
-            activity = nil
         }
         return chat.id
     }
 
+    /// 모델을 쓰는 요청 하나를 시작한다. 진행 중이던 메일 정리는 멈춘 뒤에 시작한다.
+    func run(_ initial: Activity, _ work: @escaping @MainActor () async -> Void) {
+        activity = initial
+        let pausedMail = mailTask
+        pausedMail?.cancel()
+        // 방금 취소한 요청이 모델에서 완전히 빠진 뒤에 시작한다.
+        let previous = task
+        task = Task {
+            await previous?.value
+            await pausedMail?.value
+            await work()
+            // 취소된 요청은 cancel()이 이미 정리했고, 그사이 새 요청이 시작되었을 수 있다.
+            guard !Task.isCancelled else { return }
+            activity = nil
+        }
+    }
+
     func cancel() {
         task?.cancel()
-        task = nil
         keepPartialAnswer()
-        if let activity { append(.text("요청을 취소했습니다."), to: activity.chatID) }
+        if let chatID = activity?.chatID { append(.text("요청을 취소했습니다."), to: chatID) }
+        replies = replies.mapValues {
+            var reply = $0
+            reply.stop()
+            return reply
+        }
         activity = nil
     }
 
@@ -185,7 +206,7 @@ final class AppModel {
     private func digestMail(chatID: UUID) async throws -> ChatMessage.Content {
         try Task.checkCancellation()
         activity = Activity(chatID: chatID, status: "메일을 읽는 중…")
-        let batch = try await mailService.recentMessages()
+        let batch = try await mailService.messages(from: .received)
         try Task.checkCancellation()
         guard !batch.messages.isEmpty else { return .text("최근 24시간 동안 받은 메일이 없습니다.") }
 
@@ -208,8 +229,8 @@ final class AppModel {
 
     /// 도중에 멈춘 결과도 쓸모가 있다. 예를 들어 그때까지 요약한 메일이 그렇다.
     private func keepPartialAnswer() {
-        guard let activity, let partial = activity.partial else { return }
-        append(partial.content, to: activity.chatID, id: partial.id)
+        guard let chatID = activity?.chatID, let partial = activity?.partial else { return }
+        append(partial.content, to: chatID, id: partial.id)
     }
 
     private func append(_ content: ChatMessage.Content, to chatID: UUID, id: UUID? = nil) {
