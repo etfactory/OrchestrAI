@@ -26,7 +26,7 @@ for name in "${helpers[@]}"; do
 done
 find "$products" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$app/Contents/Resources/" \;
 
-# 혼자 쓸 때는 임시 서명으로 충분하다. 다시 빌드해도 권한을 유지하려면 SIGN_IDENTITY를 지정한다.
+# 임시 서명으로 다시 빌드하면 키체인의 열쇠와 권한을 이어 쓰지 못한다. 계속 쓸 앱은 SIGN_IDENTITY를 지정한다.
 for name in "${helpers[@]}"; do
     codesign --force --options runtime --entitlements "Support/$name.entitlements" \
         --sign "${SIGN_IDENTITY:--}" "$app/Contents/XPCServices/$name.xpc"

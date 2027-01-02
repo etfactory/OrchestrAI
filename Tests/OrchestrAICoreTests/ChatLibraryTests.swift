@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import OrchestrAICore
@@ -74,22 +75,60 @@ struct ChatLibraryTests {
 
 struct ChatStoreTests {
     private let file = FileManager.default.temporaryDirectory.appending(path: "orchestrai-\(UUID().uuidString)/library.json")
+    private let key = SymmetricKey(size: .bits256)
+    private let library = ChatLibrary().adding(Project(name: "공장"))
+    private var folder: URL { file.deletingLastPathComponent() }
+
+    private func write(_ data: Data) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: file)
+    }
 
     @Test func startsEmptyThenRestoresSavedLibrary() throws {
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        let store = ChatStore(file: file)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ChatStore(file: file, key: key)
         #expect(try store.load() == ChatLibrary())
-        let library = ChatLibrary().adding(Project(name: "공장"))
         try store.save(library)
         #expect(try store.load() == library)
     }
 
+    @Test func neverWritesReadableText() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try ChatStore(file: file, key: key).save(library)
+        #expect(ChatStore.isEncrypted(file))
+        #expect(try Data(contentsOf: file).range(of: Data("공장".utf8)) == nil)
+    }
+
+    @Test func encryptsAnOlderPlainFileAsSoonAsItIsOpened() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write(JSONEncoder().encode(library))
+        #expect(!ChatStore.isEncrypted(file))
+        #expect(try ChatStore(file: file, key: key).load() == library)
+        #expect(ChatStore.isEncrypted(file))
+        #expect(try ChatStore(file: file, key: key).load() == library)
+    }
+
+    @Test func opensAnOlderFileEvenWhenItCannotBeRewritten() throws {
+        try write(JSONEncoder().encode(library))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        #expect(try ChatStore(file: file, key: key).load() == library)
+    }
+
+    @Test func leavesTheFileAloneWhenTheKeyIsWrong() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try ChatStore(file: file, key: key).save(library)
+        #expect(throws: ChatStoreError.wrongKey) { try ChatStore(file: file, key: SymmetricKey(size: .bits256)).load() }
+        #expect(try ChatStore(file: file, key: key).load() == library)
+    }
+
     @Test func keepsCopyOfUnreadableFile() throws {
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        let folder = file.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("broken".utf8).write(to: file)
-        #expect(throws: ChatStoreError.self) { try ChatStore(file: file).load() }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write(Data("broken".utf8))
+        #expect(throws: ChatStoreError.self) { try ChatStore(file: file, key: key).load() }
         let backups = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         #expect(backups.count == 1)
         #expect(try Data(contentsOf: backups[0]) == Data("broken".utf8))
@@ -117,14 +156,34 @@ struct TranscriptTests {
 }
 
 struct FactorySceneTests {
-    @Test func loopsSeamlessly() {
-        #expect(FactoryScene.blocks(at: 0) == FactoryScene.blocks(at: FactoryScene.loopLength))
-        #expect(FactoryScene.blocks(at: 0) != FactoryScene.blocks(at: 1))
+    private func blocks(_ tick: Int, isWorking: Bool = true, waiting: Int = 0) -> [FactoryScene.Block] {
+        FactoryScene.blocks(at: tick, isWorking: isWorking, waiting: waiting)
     }
 
-    @Test func staysInsideCanvas() {
+    private func productCount(waiting: Int) -> Int {
+        blocks(0, isWorking: false, waiting: waiting).filter { $0.tone == .product }.count
+    }
+
+    @Test func loopsSeamlessly() {
+        #expect(blocks(0) == blocks(FactoryScene.loopLength))
+        #expect(blocks(0) != blocks(1))
+    }
+
+    @Test func standsStillWhenThereIsNothingToDo() {
+        #expect(Set((0..<FactoryScene.loopLength).map { blocks($0, isWorking: false).count }).count == 1)
+        #expect(blocks(0, isWorking: false) == blocks(1, isWorking: false))
+    }
+
+    @Test func stacksOneBoxForEachWaitingItemUpToALimit() {
+        #expect(productCount(waiting: 0) == 0)
+        #expect(productCount(waiting: 3) == 3)
+        #expect(productCount(waiting: 500) == FactoryScene.maxStack)
+    }
+
+    @Test(arguments: [true, false])
+    func staysInsideCanvas(isWorking: Bool) {
         for tick in 0..<FactoryScene.loopLength {
-            for block in FactoryScene.blocks(at: tick) {
+            for block in blocks(tick, isWorking: isWorking, waiting: FactoryScene.maxStack) {
                 #expect(block.x >= 0 && block.y >= 0 && block.width > 0 && block.height > 0)
                 #expect(block.x + block.width <= FactoryScene.width && block.y + block.height <= FactoryScene.height)
             }

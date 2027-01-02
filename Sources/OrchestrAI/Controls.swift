@@ -82,3 +82,29 @@ struct MinutePicker: View {
             .labelsHidden()
     }
 }
+
+/// 저장되지 않는 것을 모르고 계속 쓰지 않도록, 해결될 때까지 창 위쪽에 남는 안내.
+struct StorageWarning: View {
+    let model: AppModel
+
+    var body: some View {
+        if let problem = model.storageProblem {
+            HStack(alignment: .top) {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("지금 하는 일은 저장되지 않습니다").bold()
+                        Text(problem).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    }
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                Spacer()
+                Button("다시 열기", action: model.openLibrary)
+                    .disabled(model.workStatus != nil)
+                    .help("저장된 대화를 다시 엽니다. 그사이에 한 일은 사라집니다")
+            }
+            .padding(12)
+            .background(.red.opacity(0.35))
+        }
+    }
+}

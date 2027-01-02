@@ -62,7 +62,7 @@ struct ActivityRow: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            FactoryView(pixelSize: 1, isBusy: true)
+            FactoryView(pixelSize: 1, isWorking: true)
             Text(status).foregroundStyle(.secondary)
         }
     }

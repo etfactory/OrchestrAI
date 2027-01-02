@@ -14,6 +14,7 @@ struct QuickChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            StorageWarning(model: model)
             HStack {
                 LogoView(height: 24)
                 Spacer()

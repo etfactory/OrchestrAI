@@ -1,6 +1,7 @@
 import Foundation
 
-/// 반복되는 픽셀 공장 그림. 작은 격자 위의 색 블록으로 표현한다.
+/// 지금 상태를 보여 주는 픽셀 공장 그림. 작은 격자 위의 색 블록으로 표현한다.
+/// 일할 때만 기계가 돌고, 사용자의 확인을 기다리는 일은 완성품 상자로 쌓인다.
 public enum FactoryScene {
     public enum Tone: Sendable {
         case wall, wallDark, steel, steelDark, belt, window, windowDim, raw, product, productBand, lamp, lampDim
@@ -25,9 +26,27 @@ public enum FactoryScene {
     private static let beltEnd = 112
     private static let itemSpacing = 24
     private static let pressCenter = 73
+    /// 프레스 머리가 가장 높이 올라간 순간.
+    private static let restingTick = (pressCenter - 3) - (beltStart - 6) + itemSpacing / 2
 
-    public static func blocks(at tick: Int) -> [Block] {
-        smoke(tick) + building(tick) + gear(tick) + belt(tick) + items(tick) + press(tick) + crate(tick)
+    private static let boxesPerRow = 2
+    /// 그림에 쌓을 수 있는 상자의 수. 더 많아도 이만큼만 그린다.
+    public static let maxStack = 6
+
+    public static func blocks(at tick: Int, isWorking: Bool, waiting: Int) -> [Block] {
+        let machines = isWorking
+            ? smoke(tick) + building(tick) + gear(tick) + belt(tick) + items(tick) + press(tick)
+            : building(0) + gear(0) + belt(0) + press(restingTick)
+        return machines + crate(isLit: waiting > 0) + stack(waiting)
+    }
+
+    /// 확인을 기다리는 상자를 창고 위에 아래에서부터 쌓는다.
+    private static func stack(_ count: Int) -> [Block] {
+        (0..<min(max(count, 0), maxStack)).flatMap { index -> [Block] in
+            let x = 104 + index % boxesPerRow * 7
+            let y = 18 - index / boxesPerRow * 7
+            return [Block(x, y, 6, 6, .product), Block(x + 2, y, 2, 6, .productBand)]
+        }
     }
 
     private static func smoke(_ tick: Int) -> [Block] {
@@ -91,10 +110,10 @@ public enum FactoryScene {
         ]
     }
 
-    private static func crate(_ tick: Int) -> [Block] {
+    private static func crate(isLit: Bool) -> [Block] {
         [
             Block(104, 24, 14, 18, .wall), Block(104, 24, 14, 2, .steel), Block(104, 40, 14, 2, .wallDark),
-            Block(109, 30, 4, 4, tick / 6 % 2 == 0 ? .lamp : .lampDim),
+            Block(109, 30, 4, 4, isLit ? .lamp : .lampDim),
         ]
     }
 }

@@ -1,38 +1,65 @@
+import CryptoKit
 import Foundation
 
-public enum ChatStoreError: LocalizedError {
+public enum ChatStoreError: LocalizedError, Equatable {
     case unreadable(backup: String)
+    case wrongKey
 
     public var errorDescription: String? {
         switch self {
         case .unreadable(let backup): "저장된 대화를 읽지 못했습니다. 기존 파일은 \(backup)에 보관했습니다."
+        case .wrongKey: "저장된 대화를 잠근 열쇠가 키체인의 열쇠와 다르거나, 파일이 손상되었습니다."
         }
     }
 }
 
-/// 전체 내용을 이 Mac의 JSON 파일 하나에 보관한다.
+/// 전체 내용을 이 Mac의 파일 하나에 암호화해 보관한다.
 public struct ChatStore: Sendable {
-    private let file: URL
+    /// 암호화한 파일의 첫머리. 이전 버전이 남긴 JSON 파일과 구분한다.
+    private static let header = Data("OrchestrAI-1\n".utf8)
 
-    public init(file: URL) {
+    private let file: URL
+    private let key: SymmetricKey
+
+    public init(file: URL, key: SymmetricKey) {
         self.file = file
+        self.key = key
+    }
+
+    public static func isEncrypted(_ file: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: header.count)) == header
     }
 
     public func load() throws -> ChatLibrary {
         guard FileManager.default.fileExists(atPath: file.path) else { return ChatLibrary() }
-        let data = try Data(contentsOf: file)
-        do {
-            return try JSONDecoder().decode(ChatLibrary.self, from: data)
-        } catch {
+        let stored = try Data(contentsOf: file)
+        let isEncrypted = stored.starts(with: Self.header)
+        let json = isEncrypted ? try decrypt(stored.dropFirst(Self.header.count)) : stored
+        guard let library = try? JSONDecoder().decode(ChatLibrary.self, from: json) else {
             // 다음에 저장할 때 덮어쓰지 않도록 따로 옮겨 둔다.
-            let backup = file.deletingLastPathComponent().appending(path: "library-\(UUID().uuidString).backup.json")
+            let backup = file.deletingLastPathComponent().appending(
+                path: "library-\(UUID().uuidString).backup.\(isEncrypted ? "locked" : "json")")
             try FileManager.default.moveItem(at: file, to: backup)
             throw ChatStoreError.unreadable(backup: backup.lastPathComponent)
         }
+        // 지금 다시 쓰지 못해도 읽은 대화는 보여 준다. 다음에 저장할 때 다시 암호화하고, 그때도 안 되면 알린다.
+        if !isEncrypted { try? save(library) }
+        return library
     }
 
     public func save(_ library: ChatLibrary) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(library).write(to: file, options: .atomic)
+        let box = try ChaChaPoly.seal(JSONEncoder().encode(library), using: key)
+        try (Self.header + box.combined).write(to: file, options: .atomic)
+    }
+
+    private func decrypt(_ data: Data) throws -> Data {
+        do {
+            return try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: data), using: key)
+        } catch {
+            throw ChatStoreError.wrongKey
+        }
     }
 }

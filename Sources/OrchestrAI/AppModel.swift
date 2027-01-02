@@ -26,6 +26,8 @@ final class AppModel {
     private var savingEvents: Set<EventLocation> = []
     private(set) var lastMove: ChatMove?
     var notice: String?
+    /// 대화가 저장되지 않는 이유. 저장할 수 있으면 nil.
+    private(set) var storageProblem: String?
     /// 메인 창에 보이는 것.
     var selection: MainView.Selection? = .newChat(projectID: nil)
     /// 메뉴 막대 창에 보이는 것. 알림에서 승인함을 열 수 있도록 여기에 둔다.
@@ -47,6 +49,8 @@ final class AppModel {
     /// 너무 많아서 읽지 못한 보낸 메일의 수.
     var skippedSentCount = 0
     let notifier = Notifier()
+    /// 지금 하고 있는 일. 쉬고 있으면 nil.
+    var workStatus: String? { activity?.status ?? mailStatus ?? (refreshingPlugins.isEmpty ? nil : "플러그인 읽는 중…") }
     var refreshingPlugins: Set<String> = []
     /// 마지막에 줄을 선 플러그인 읽기.
     var pluginQueue: Task<Void, Never>?
@@ -56,23 +60,35 @@ final class AppModel {
     private static let automaticKey = "summarizesMailAutomatically"
 
     private var task: Task<Void, Never>?
-    private let store: ChatStore
-    /// 저장된 채팅을 읽거나 따로 옮겨 두지 못하면 false. 이때는 저장하지 않아 기존 파일을 덮어쓰지 않는다.
-    private var canStore = true
+    /// 저장된 채팅을 열지 못하면 nil. 이때는 저장하지 않아 기존 파일을 덮어쓰지 않는다.
+    private var store: ChatStore?
     let engine = GemmaEngine()
     let calendar = Calendar(identifier: .gregorian)
     private let calendarService = CalendarService()
     let mailService = MailService()
 
     init() {
-        store = ChatStore(file: URL.applicationSupportDirectory.appending(path: "OrchestrAI/library.json"))
+        openLibrary()
+    }
+
+    /// 저장된 대화를 연다. 열지 못하면 이유를 남겨, 저장되지 않는 동안 화면에 계속 보이게 한다.
+    func openLibrary() {
+        let file = URL.applicationSupportDirectory.appending(path: "OrchestrAI/library.json")
         do {
-            library = try store.load()
-        } catch let error as ChatStoreError {
-            notice = error.localizedDescription
+            let opened = ChatStore(file: file, key: try LibraryKey.load(mayCreate: !ChatStore.isEncrypted(file)))
+            do {
+                library = try opened.load()
+            } catch let error as ChatStoreError where error != .wrongKey {
+                // 읽지 못한 파일은 따로 옮겨 두었으므로 새로 시작해도 된다.
+                notice = error.localizedDescription
+            }
+            store = opened
+            storageProblem = nil
         } catch {
-            canStore = false
-            notice = "저장된 대화를 열 수 없습니다. 기존 대화를 지키기 위해 이번에는 대화를 저장하지 않습니다.\n\(error.localizedDescription)"
+            storageProblem = """
+                \(error.localizedDescription)
+                기존 대화는 그대로 있습니다. 새로 시작하려면 앱을 끄고 이 파일을 다른 곳으로 옮기세요: \(file.path)
+                """
         }
     }
 
@@ -267,7 +283,7 @@ final class AppModel {
 
     func commit(_ updated: ChatLibrary) {
         library = updated
-        guard canStore else { return }
+        guard let store else { return }
         do {
             try store.save(updated)
         } catch {

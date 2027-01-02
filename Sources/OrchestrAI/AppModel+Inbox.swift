@@ -6,7 +6,6 @@ import OrchestrAICore
 extension AppModel {
     private static let tick: Duration = .seconds(60)
 
-    var isBusy: Bool { activity != nil || mailTask != nil }
     /// 화면이 지켜보는 시계를 쓰므로, 일정이 지나가도 개수가 줄어든다.
     var waitingMail: [InboxItem] { library.waitingMail(at: clock, calendar: calendar) }
     /// 사용자가 지금 봐야 하는 메일과 약속의 수.

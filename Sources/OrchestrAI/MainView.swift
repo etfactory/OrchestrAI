@@ -36,6 +36,7 @@ struct MainView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { StorageWarning(model: model) }
         .frame(minWidth: 820, minHeight: 560)
         .noticeAlert(model)
         .appStyle()
@@ -48,12 +49,27 @@ struct MainView: View {
 
     private var welcome: some View {
         VStack(spacing: 24) {
-            FactoryView(pixelSize: 4, isBusy: model.isBusy)
+            VStack(spacing: 10) {
+                FactoryView(pixelSize: 4, isWorking: model.workStatus != nil, waiting: model.waitingCount)
+                factoryCaption
+            }
             Text(newChatProject.map { "‘\($0.name)’에서 무엇을 처리할까요?" } ?? "무엇을 처리해 드릴까요?")
                 .font(.largeTitle.weight(.medium))
             composer(chatID: nil)
         }
         .padding(32)
+    }
+
+    /// 그림이 무엇을 뜻하는지 글로도 알린다.
+    private var factoryCaption: some View {
+        HStack(spacing: 12) {
+            Text(model.workStatus ?? "공장이 쉬고 있습니다").foregroundStyle(.secondary)
+            if model.waitingCount > 0 {
+                Button("확인을 기다리는 상자 \(model.waitingCount)개") { model.selection = .inbox }
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
+            }
+        }
+        .font(.callout)
     }
 
     private func conversation(_ chat: Chat) -> some View {
