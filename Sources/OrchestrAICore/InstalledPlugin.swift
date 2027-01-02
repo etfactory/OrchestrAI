@@ -2,7 +2,7 @@ import Foundation
 
 public struct InstalledPlugin: Codable, Equatable, Identifiable, Sendable {
     public struct Failure: Error, Equatable {
-        let reason: String
+        public let reason: String
         public init(reason: String) { self.reason = reason }
     }
 

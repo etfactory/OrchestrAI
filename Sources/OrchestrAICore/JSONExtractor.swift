@@ -71,7 +71,7 @@ extension String {
     }
 
     /// 제어 문자와 글 방향 문자를 뺀 짧은 한 줄. 사용자에게 숨겨지는 내용이 없게 한다.
-    func singleLine(maxLength: Int) -> String {
+    public func singleLine(maxLength: Int) -> String {
         let words = split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let visible = words.unicodeScalars.filter {
             !$0.properties.isBidiControl && $0.properties.generalCategory != .control

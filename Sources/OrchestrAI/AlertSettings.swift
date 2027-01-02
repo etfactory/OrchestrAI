@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OrchestrAICore
 
 /// 사용자가 받기로 한 알림과 자동으로 일할 시각. 알림은 직접 켜기 전에는 모두 꺼져 있다.
 @MainActor
@@ -28,6 +29,13 @@ final class AlertSettings {
     /// 플러그인의 페이지를 읽을 시각. 자정부터 센 분.
     var pluginMinute = defaults.object(forKey: "pluginMinute") as? Int ?? defaultPluginMinute {
         didSet { Self.defaults.set(pluginMinute, forKey: "pluginMinute") }
+    }
+    /// 날씨를 볼 지역. 고르지 않으면 날씨 서비스에 연결하지 않는다.
+    var region = defaults.string(forKey: "weatherRegion").flatMap(Region.init) {
+        didSet { Self.defaults.set(region?.rawValue, forKey: "weatherRegion") }
+    }
+    var newsSources = (defaults.stringArray(forKey: "newsSources") ?? []).compactMap(NewsSource.init) {
+        didSet { Self.defaults.set(newsSources.map(\.rawValue), forKey: "newsSources") }
     }
     var lastBriefing = defaults.object(forKey: "lastBriefing") as? Date {
         didSet { Self.defaults.set(lastBriefing, forKey: "lastBriefing") }

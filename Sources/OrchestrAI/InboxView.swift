@@ -154,12 +154,7 @@ private struct AlertControls: View {
                 .help("자동 처리 중에 급한 메일을 찾으면 알립니다")
             SettingRow(title: "보낸 메일의 약속 추적", isOn: binding(\.tracksPromises, model.setTracksPromises))
                 .help("메일을 정리할 때 최근 3일 동안 보낸 메일도 읽고, 하겠다고 한 일을 기한 전에 알립니다")
-            SettingRow(title: "아침 브리핑", isOn: binding(\.showsBriefing, model.setBriefing)) {
-                Button("미리 보기") { Task { await model.previewBriefing() } }
-                MinutePicker(title: "브리핑 시각", calendar: model.calendar, minute: Binding(
-                    get: { alerts.briefingMinute }, set: { model.setBriefingMinute($0) }))
-            }
-            .help("정한 시각이 지나고 Mac을 쓰기 시작하면 한 번 알립니다")
+            BriefingSetting(model: model)
         }
     }
 
@@ -168,6 +163,22 @@ private struct AlertControls: View {
         _ setting: KeyPath<AlertSettings, Bool>, _ change: @escaping @MainActor (Bool) async -> Void
     ) -> Binding<Bool> {
         Binding(get: { alerts[keyPath: setting] }, set: { isOn in Task { await change(isOn) } })
+    }
+}
+
+/// 승인함과 오늘 화면에서 함께 쓴다.
+struct BriefingSetting: View {
+    let model: AppModel
+
+    var body: some View {
+        SettingRow(title: "아침 브리핑", isOn: Binding(
+            get: { model.alerts.showsBriefing }, set: { isOn in Task { await model.setBriefing(isOn) } })
+        ) {
+            Button("미리 보기") { Task { await model.previewBriefing() } }
+            MinutePicker(title: "브리핑 시각", calendar: model.calendar, minute: Binding(
+                get: { model.alerts.briefingMinute }, set: { model.setBriefingMinute($0) }))
+        }
+        .help("정한 시각이 지나고 Mac을 쓰기 시작하면 한 번 알립니다")
     }
 }
 

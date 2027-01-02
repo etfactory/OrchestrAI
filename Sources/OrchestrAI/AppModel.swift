@@ -92,6 +92,11 @@ final class AppModel {
     var documentStatus: String?
     var documentProblems: [String: String] = [:]
     var lastDocumentCheck: Date?
+    /// 오늘과 내일의 캘린더 일정. 읽을 권한이 없으면 nil.
+    var calendarEvents: [EventDraft]?
+    var outside = OutsideReport()
+    var outsideDate: Date?
+    var outsideTask: Task<Void, Never>?
     /// 메일 번호별 답장 초안.
     var replies: [String: ReplyDraft] = [:]
     private static let automaticKey = "summarizesMailAutomatically"
@@ -102,7 +107,7 @@ final class AppModel {
     private static let libraryFile = URL.applicationSupportDirectory.appending(path: "OrchestrAI/library.json")
     let engine = GemmaEngine()
     let calendar = Calendar(identifier: .gregorian)
-    private let calendarService = CalendarService()
+    let calendarService = CalendarService()
     let mailService = MailService()
 
     init() {
@@ -222,6 +227,7 @@ final class AppModel {
         Task {
             do {
                 try await calendarService.add(draft)
+                readCalendar()
                 setEvent(draft, .saved, at: location)
                 // 그사이 채팅이 삭제되었을 수 있지만, 다른 곳에 있는 같은 일정에는 결과를 알려야 한다.
                 if let mail {

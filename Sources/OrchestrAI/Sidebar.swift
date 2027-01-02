@@ -29,6 +29,9 @@ struct Sidebar: View {
                 SidebarRow(target: .newChat(projectID: nil), selection: $selection) {
                     Label("새 채팅", systemImage: "square.and.pencil")
                 }
+                SidebarRow(target: .today, selection: $selection) {
+                    Label("오늘", systemImage: "sun.max")
+                }
                 SidebarRow(target: .inbox, selection: $selection) {
                     CountLabel(title: "승인함", systemImage: "tray", count: model.waitingCount)
                 }

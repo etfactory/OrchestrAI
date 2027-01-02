@@ -39,6 +39,44 @@ struct BriefingTests {
         #expect(text == "확인할 메일 1통\n오늘: 보고서 마감(미확인), 면접 오후 2:30\n내일: 치과 오전 9:00")
     }
 
+    @Test func usesTheCalendarWithoutRepeatingSavedEvents() {
+        let today = Fixture.date(2027, 1, 4)
+        let library = ChatLibrary().receiving([
+            item("1", .normal, draft("면접", Fixture.date(2027, 1, 4, 14)), .saved),
+            item("2", .normal, draft("점심", Fixture.date(2027, 1, 4, 12))),
+            item("3", .normal, draft("회의", Fixture.date(2027, 1, 4, 10))),
+        ], now: now)
+        let trip = EventDraft(
+            title: "출장", start: Fixture.date(2027, 1, 3), end: Fixture.date(2027, 1, 5), isAllDay: true, location: nil)
+        let known = [
+            trip, draft("면접", Fixture.date(2027, 1, 4, 14)), draft("회의", Fixture.date(2027, 1, 4, 10)),
+            draft("지난 일정", Fixture.date(2027, 1, 4, 5)),
+        ]
+        let events = library.events(on: today, now: now, calendar: calendar, in: known)
+        #expect(events.map(\.draft.title) == ["출장", "회의", "점심", "면접"])
+        #expect(events.map { $0.draft.timeText(on: today, calendar: calendar) } == ["종일", "오전 10:00", "오후 12:00", "오후 2:00"])
+        let workshop = EventDraft(
+            title: "워크숍", start: now - 18 * 3_600, end: now + 3_600, isAllDay: false, location: nil)
+        #expect(ChatLibrary().briefing(at: now, calendar: calendar, calendarEvents: [workshop])?.body == "오늘: 워크숍 계속")
+        #expect(library.events(on: today + 3 * 86_400, now: now, calendar: calendar, in: known).isEmpty)
+    }
+
+    @Test func saysSoWhenTheNewsDidNotArrive() {
+        let text = ChatLibrary().briefing(at: now, calendar: calendar, outside: OutsideReport(problems: ["실패"]))?.body
+        #expect(text == "일부 날씨나 뉴스를 가져오지 못했습니다.")
+    }
+
+    @Test func addsWeatherAndTheFirstHeadline() throws {
+        let weather = try #require(Weather(json: Data("""
+            {"current":{"temperature_2m":1},"daily":{"weather_code":[0],"temperature_2m_max":[3],"temperature_2m_min":[-2],
+            "precipitation_probability_max":[10]}}
+            """.utf8)))
+        let headlines = ["첫 소식", "둘째"].map { Headline(title: $0, link: URL(string: "https://example.com")!, source: .sbs) }
+        let text = ChatLibrary().briefing(
+            at: now, calendar: calendar, outside: OutsideReport(weather: weather, headlines: headlines))?.body
+        #expect(text == "맑음, 최저 -2° 최고 3°, 강수 확률 10%\n뉴스: 첫 소식")
+    }
+
     @Test func remembersSavedEventsFromOldMailUntilTheyAreOver() {
         let event = item("1", .normal, draft("먼 회의", Fixture.date(2027, 1, 18, 9)), .saved)
         let library = ChatLibrary().receiving([event], now: now)

@@ -19,7 +19,13 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        model.notifier.onOpen = { [weak self] in
+        model.notifier.onOpen = { [weak self] id in
+            // 브리핑은 한 페이지로 보여 주므로 작은 창이 아니라 메인 창에서 연다.
+            guard id != AppModel.briefingID else {
+                self?.model.selection = .today
+                self?.showMainWindow()
+                return
+            }
             self?.model.quickTab = .inbox
             self?.showPopover()
         }

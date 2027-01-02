@@ -7,6 +7,7 @@ struct MainView: View {
     enum Selection: Hashable {
         case newChat(projectID: UUID?)
         case chat(UUID)
+        case today
         case inbox
         case documents
         case files
@@ -30,6 +31,8 @@ struct MainView: View {
                 Backdrop()
                 if case .chat(let id) = selection, let chat = model.library.chat(id) {
                     conversation(chat)
+                } else if selection == .today {
+                    TodayView(model: model)
                 } else if selection == .inbox {
                     InboxView(model: model)
                 } else if selection == .documents {

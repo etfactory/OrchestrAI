@@ -59,9 +59,11 @@ extension ChatLibrary {
         }
     }
 
-    /// 알릴 것이 없으면 nil. 이 앱에서 다룬 일정만 안다.
-    /// OrchestrAI는 캘린더를 읽을 수 없다.
-    public func briefing(at now: Date, calendar: Calendar, includesPromises: Bool = false) -> Announcement? {
+    /// 알릴 것이 없으면 nil. 캘린더를 읽을 수 없으면 `calendarEvents`는 nil이고, 이 앱에서 다룬 일정만 안다.
+    public func briefing(
+        at now: Date, calendar: Calendar, includesPromises: Bool = false, calendarEvents: [EventDraft]? = nil,
+        outside: OutsideReport = OutsideReport()
+    ) -> Announcement? {
         let waiting = waitingMail(at: now, calendar: calendar).count
         let days = [("오늘", now), ("내일", calendar.date(byAdding: .day, value: 1, to: now) ?? now)]
         let pressing = includesPromises ? pressingPromises(at: now, calendar: calendar) : []
@@ -70,27 +72,53 @@ extension ChatLibrary {
         }
         let counted = (waiting > 0 ? ["확인할 메일 \(waiting)통"] : [])
             + (promises.isEmpty ? [] : ["지킬 약속: \(Announcement.list(promises))"])
-        let lines = counted + days.compactMap { name, day in
-            let names = events(on: day, now: now, calendar: calendar).map { Self.label(for: $0, calendar: calendar) }
+        let lines = (outside.weather.map { [$0.todayText] } ?? []) + counted + days.compactMap { name, day in
+            let names = events(on: day, now: now, calendar: calendar, in: calendarEvents).map { Self.label(for: $0, on: day, calendar: calendar) }
             return names.isEmpty ? nil : "\(name): \(Announcement.list(names))"
-        }
+        } + (outside.headlines.first.map { ["뉴스: \($0.title)"] } ?? [])
+            + (outside.problems.isEmpty ? [] : ["일부 날씨나 뉴스를 가져오지 못했습니다."])
         return lines.isEmpty ? nil : Announcement(briefing: lines.joined(separator: "\n"))
     }
 
-    private func events(on day: Date, now: Date, calendar: Calendar) -> [EventProposal] {
+    /// 그날의 일정. 캘린더를 읽었으면 저장한 일정은 그 안에 있으므로, 아직 정하지 않은 것만 더한다.
+    public func events(on day: Date, now: Date, calendar: Calendar, in calendarEvents: [EventDraft]?) -> [EventProposal] {
         let fromMail = inbox.filter { !$0.isDone }.compactMap(\.mail.event).filter { $0.status != .dismissed }
         let typed = chats.flatMap(\.messages).compactMap { $0.content.event(mailID: nil) }.filter { $0.status == .saved }
-        return (fromMail + typed)
-            .filter { calendar.isDate($0.draft.start, inSameDayAs: day) && !$0.draft.isOver(at: now, calendar: calendar) }
+        let known = (calendarEvents ?? []).map { EventProposal(draft: $0, status: .saved) }
+        let handled = calendarEvents == nil
+            ? fromMail + typed : fromMail.filter { $0.status == .pending && !$0.isSaved(in: known) }
+        return (known + handled)
+            .filter { $0.draft.isOn(day, calendar: calendar) && !$0.draft.isOver(at: now, calendar: calendar) }
             .sorted { $0.draft.start < $1.draft.start }
     }
 
-    private static func label(for event: EventProposal, calendar: Calendar) -> String {
+    private static func label(for event: EventProposal, on day: Date, calendar: Calendar) -> String {
         let draft = event.draft
         // 메일에서 찾았지만 사용자가 아직 캘린더에 추가하지 않은 일정.
         let mark = event.status == .pending ? "(미확인)" : ""
         guard !draft.isAllDay else { return draft.title + mark }
-        return "\(draft.title)\(mark) \(draft.start.koreanTime(calendar: calendar))"
+        return "\(draft.title)\(mark) \(draft.timeText(on: day, calendar: calendar))"
+    }
+}
+
+private extension EventProposal {
+    func isSaved(in others: [EventProposal]) -> Bool {
+        others.contains { $0.draft.title == draft.title && $0.draft.start == draft.start }
+    }
+}
+
+extension EventDraft {
+    /// 며칠에 걸친 일정은 그 사이의 날에도 나온다.
+    func isOn(_ day: Date, calendar: Calendar) -> Bool {
+        if calendar.isDate(start, inSameDayAs: day) { return true }
+        let dayStart = calendar.startOfDay(for: day)
+        return start < dayStart && (isAllDay ? end >= dayStart : end > dayStart)
+    }
+
+    /// 어제부터 이어진 일정에 오늘 시작하는 것처럼 시각을 붙이지 않는다.
+    public func timeText(on day: Date, calendar: Calendar) -> String {
+        if isAllDay { return "종일" }
+        return calendar.isDate(start, inSameDayAs: day) ? start.koreanTime(calendar: calendar) : "계속"
     }
 }
 

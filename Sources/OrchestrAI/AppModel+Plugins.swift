@@ -100,7 +100,7 @@ extension AppModel {
         }
     }
 
-    static func pageFailure(_ error: any Error) -> InstalledPlugin.Failure {
+    nonisolated static func pageFailure(_ error: any Error) -> InstalledPlugin.Failure {
         guard let failure = error as? HelperConnection.Failure else { return .init(reason: error.localizedDescription) }
         return .init(reason: failure.isDisconnected ? "페이지가 응답하지 않아 멈췄습니다." : failure.detail)
     }
@@ -112,9 +112,15 @@ extension AppModel {
     @concurrent
     static func read(_ manifest: PluginManifest) async throws -> PageContent {
         let request = try JSONEncoder().encode(manifest)
-        let reply = try await HelperConnection.request(
-            PageReader.serviceName, interface: { NSXPCInterface(with: PageReading.self) }, as: PageReading.self
-        ) { $0.readPage(manifest: request, reply: $1) }
+        let reply = try await pageHelper { $0.readPage(manifest: request, reply: $1) }
         return try JSONDecoder().decode(PageContent.self, from: reply)
+    }
+
+    @concurrent
+    static func pageHelper(
+        _ ask: @Sendable (any PageReading, @escaping HelperConnection.Reply) -> Void
+    ) async throws -> Data {
+        try await HelperConnection.request(
+            PageReader.serviceName, interface: { NSXPCInterface(with: PageReading.self) }, as: PageReading.self, ask: ask)
     }
 }

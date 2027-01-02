@@ -12,6 +12,8 @@
     <key>CFBundleDevelopmentRegion</key><string>ko</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>오늘과 내일 일정을 오늘 화면과 아침 브리핑에 보여 주기 위해 필요합니다. 일정은 이 Mac 밖으로 나가지 않습니다.</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
     <string>확인한 일정을 캘린더에 추가하기 위해 필요합니다.</string>
     <key>NSAppleEventsUsageDescription</key>

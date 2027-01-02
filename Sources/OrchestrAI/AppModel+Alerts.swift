@@ -3,7 +3,7 @@ import OrchestrAICore
 
 /// 급한 메일 알림과 아침 브리핑.
 extension AppModel {
-    private static let briefingID = "briefing"
+    static let briefingID = "briefing"
 
     func setUrgentAlerts(_ isOn: Bool) async {
         alerts.alertsUrgentMail = isOn ? await mayNotify() : false
@@ -28,12 +28,13 @@ extension AppModel {
     /// 어떤 모습인지 볼 수 있도록 브리핑을 바로 보여 준다.
     func previewBriefing() async {
         guard await mayNotify() else { return }
-        let briefing = currentBriefing
-        await notify(briefing ?? Announcement.nothingToReport, id: Self.briefingID)
+        await openToday()
+        await notify(currentBriefing ?? Announcement.nothingToReport, id: Self.briefingID)
     }
 
     private var currentBriefing: Announcement? {
-        library.briefing(at: .now, calendar: calendar, includesPromises: alerts.tracksPromises)
+        library.briefing(at: .now, calendar: calendar, includesPromises: alerts.tracksPromises,
+            calendarEvents: calendarEvents, outside: outside)
     }
 
     var isBriefingDue: Bool {
@@ -57,9 +58,11 @@ extension AppModel {
                 announcesUrgent: alerts.alertsUrgentMail,
                 while: { self.isAutomatic && AutomationRule.allowsMorningWork(.now) })
         }
+        await refreshOutsideForBriefing()
         await mailTask?.value
         guard activity == nil else { return }
         alerts.lastBriefing = .now
+        readCalendar()
         guard let briefing = currentBriefing else { return }
         await notify(briefing, id: Self.briefingID)
     }

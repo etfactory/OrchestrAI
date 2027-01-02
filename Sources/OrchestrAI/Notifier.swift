@@ -5,7 +5,8 @@ import UserNotifications
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
-    var onOpen: () -> Void = {}
+    /// 누른 알림의 ID를 받는다.
+    var onOpen: (String) -> Void = { _ in }
 
     /// 앱 실행이 끝나기 전에 불러야 한다. 그러지 않으면 앱을 실행시킨 알림 클릭을 놓친다.
     func start() { center.delegate = self }
@@ -31,6 +32,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
-        await MainActor.run { onOpen() }
+        let id = response.notification.request.identifier
+        await MainActor.run { onOpen(id) }
     }
 }
