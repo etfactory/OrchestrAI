@@ -1,4 +1,3 @@
-import AppKit
 import OrchestrAICore
 import SwiftUI
 
@@ -95,15 +94,7 @@ private struct AgendaCard: View {
         Text(title).font(.headline)
         if events.isEmpty { Text("없습니다").foregroundStyle(.secondary) }
         ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-            HStack(alignment: .firstTextBaseline) {
-                Text(event.draft.timeText(on: day, calendar: model.calendar))
-                    .foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text(event.draft.title)
-                if event.status == .pending { Text("미확인").font(.caption).foregroundStyle(Theme.accent) }
-                if let location = event.draft.location?.nonBlank {
-                    Text(location).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
+            EventRow(event: event, day: day, calendar: model.calendar, isPending: event.status == .pending)
         }
     }
 }
@@ -114,17 +105,7 @@ private struct HeadlineCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("헤드라인").font(.headline)
-            ForEach(headlines, id: \.link) { headline in
-                Button { NSWorkspace.shared.open(headline.link) } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(headline.source.title).font(.caption).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
-                        Text(headline.title).multilineTextAlignment(.leading)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(HitAreaButtonStyle(minSize: 0))
-                .help("브라우저에서 기사 열기")
-            }
+            ForEach(headlines, id: \.link) { HeadlineRow(headline: $0) }
         }
         .card()
     }
@@ -143,7 +124,7 @@ private struct TodaySettings: View {
                     set: { isOn in Task { await model.setNews(source, isOn: isOn) } }))
             }
             BriefingSetting(model: model)
-            Text("고른 지역의 대략적인 위치(약 1km 단위)가 날씨 서비스에 전달됩니다. 이 화면을 열거나 아침 브리핑을 만들 때만 연결하고, 메일과 일정은 밖으로 보내지 않습니다.")
+            Text("고른 지역의 대략적인 위치(약 1km 단위)가 날씨 서비스에 전달됩니다. 이 화면이나 승인함을 열거나 아침 브리핑을 만들 때만 연결하고, 메일과 일정은 밖으로 보내지 않습니다.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .card()

@@ -7,6 +7,8 @@ struct InboxView: View {
     @Bindable var model: AppModel
     /// 메뉴 막대 창에는 메일만 들어갈 자리가 있다. 설정은 메인 창에 둔다.
     var isCompact = false
+    /// 작은 창에서 오늘 화면으로 갈 때 쓴다. 메인 창에서는 할 일이 없다.
+    var openMainWindow: () -> Void = {}
     /// 결정한 메일은 화면을 다시 열 때까지 제자리에 둔다. 그러지 않으면 다음 카드가
     /// 포인터 밑으로 올라와, 두 번 눌렀을 때 엉뚱한 일정을 추가할 수 있다.
     @State private var shownIDs: [String] = []
@@ -33,6 +35,10 @@ struct InboxView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                BriefingCard(model: model) {
+                    model.selection = .today
+                    openMainWindow()
+                }
                 ForEach(model.activePlugins) { PluginCard(model: model, plugin: $0) }
                 watchSection(knownWatchIDs)
                 promiseSection(knownPromiseIDs, title: "내가 한 약속")

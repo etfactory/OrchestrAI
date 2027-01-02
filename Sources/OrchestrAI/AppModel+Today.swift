@@ -12,7 +12,8 @@ extension AppModel {
     func openToday() async {
         readCalendar()
         if outsideTask != nil { return await waitForOutside() }
-        guard outsideDate.map({ Date.now.timeIntervalSince($0) >= Self.maxAge }) ?? true else { return }
+        // 자정을 넘겼으면 방금 가져온 것도 어제의 날씨다.
+        if let outsideDate, calendar.isDateInToday(outsideDate), Date.now.timeIntervalSince(outsideDate) < Self.maxAge { return }
         await refreshOutside()
     }
 

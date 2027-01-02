@@ -32,7 +32,7 @@ struct QuickChatView: View {
 
             switch model.quickTab {
             case .chat: conversation
-            case .inbox: InboxView(model: model, isCompact: true).id(model.quickOpenCount)
+            case .inbox: InboxView(model: model, isCompact: true, openMainWindow: openMainWindow).id(model.quickOpenCount)
             }
         }
         .frame(width: 380, height: 460)
