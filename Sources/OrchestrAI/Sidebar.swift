@@ -54,6 +54,7 @@ struct Sidebar: View {
                 if showsChats { chatRows(in: nil) }
             }
             .padding(10)
+            .labelStyle(AlignedLabelStyle())
         }
         .sheet(isPresented: isPresented($namePrompt)) {
             switch namePrompt {
@@ -154,6 +155,18 @@ struct Sidebar: View {
     private func delete(_ chat: Chat) {
         if selection == .chat(chat.id) { selection = .newChat(projectID: nil) }
         model.removeChat(chat.id)
+    }
+}
+
+/// 아이콘마다 폭이 달라도 이름이 같은 자리에서 시작하게 한다.
+private struct AlignedLabelStyle: LabelStyle {
+    private static let iconWidth: CGFloat = 22
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.frame(width: Self.iconWidth)
+            configuration.title
+        }
     }
 }
 
