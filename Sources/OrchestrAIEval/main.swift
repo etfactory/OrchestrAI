@@ -3,7 +3,7 @@ import OrchestrAICore
 import OrchestrAILLM
 
 // 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
-// "requests", "documents", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
+// "requests", "documents", "files", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 // 실행한 날에 따라 결과가 달라지지 않도록 날짜를 고정한다.
@@ -95,6 +95,30 @@ if part == nil || part == "documents" {
         }
     }
     print("\n문서 질문: \(passed)/\(documentCases.count)")
+}
+
+if part == nil || part == "files" {
+    let namer = FileNamer(model: engine)
+    var passed = 0
+    for file in fileCases {
+        await measure(file.name) { () -> String in
+            let result = try await namer.propose(
+                name: file.name, stamp: FileStamp(modifiedAt: now, size: 1), text: file.text, folders: existingFolders)
+            let isRight = file.folders.contains(result.folder) && file.words.allSatisfy(result.newName.contains)
+            passed += isRight ? 1 : 0
+            return "\(isRight ? "맞음" : "틀림") | \(result.folder) / \(result.newName) | \(result.summary)"
+        }
+    }
+    print("\n파일 이름과 폴더: \(passed)/\(fileCases.count)")
+    for request in ["이 문서를 요약해줘", "중도에 해지하면 위약금이 얼마야?"] {
+        await measure("긴 문서 \(longDocument.count)자: \(request)") { () -> String in
+            let first = FirstResult()
+            let answer = try await AttachmentReader(model: engine).answer(request, text: longDocument, name: "계약서.pdf") { _ in
+            } onText: { _ in await first.show() }
+            guard case .documents(let text, _) = answer else { return "답 없음" }
+            return "\(text.contains("150만") ? "위약금 찾음" : "위약금 빠짐") | \(text)"
+        }
+    }
 }
 
 let cases = mailCases(receivedAt: now)

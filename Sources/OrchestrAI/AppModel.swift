@@ -42,6 +42,16 @@ final class AppModel {
     var mailStatus: String?
     var mailProblem: String?
     var lastMailCheck: Date?
+    /// 파일을 살펴보는 작업. 메일과 마찬가지로 `activity`에 양보한다.
+    var fileTask: Task<Void, Never>?
+    var fileStatus: String?
+    var fileProblem: String?
+    var lastFileCheck: Date?
+    var movingFiles: Set<UUID> = []
+    /// 정리할 폴더에 이미 있는 하위 폴더.
+    var tidySubfolders: [String] = []
+    var uncheckedFileCount = 0
+    let tidyFolder = ChosenFolders(key: "tidyFolder")
     /// 1분에 한 번 움직인다.
     var clock = Date.now
     var isAutomatic = UserDefaults.standard.bool(forKey: AppModel.automaticKey) {
@@ -54,7 +64,7 @@ final class AppModel {
     /// 지금 하고 있는 일. 쉬고 있으면 nil.
     var workStatus: String? { libraryWork ?? documentStatus }
     /// 끝나면 `library`를 바꾸는 일. 문서는 따로 저장하므로 여기에 들지 않는다.
-    var libraryWork: String? { activity?.status ?? mailStatus ?? (refreshingPlugins.isEmpty ? nil : "플러그인 읽는 중…") }
+    var libraryWork: String? { activity?.status ?? mailStatus ?? fileStatus ?? (refreshingPlugins.isEmpty ? nil : "플러그인 읽는 중…") }
     var refreshingPlugins: Set<String> = []
     /// 마지막에 줄을 선 플러그인 읽기.
     var pluginQueue: Task<Void, Never>?
@@ -114,7 +124,7 @@ final class AppModel {
     /// 모든 기록을 백업의 내용으로 바꾼다. 저장하지 못하면 지금 기록을 그대로 둔다.
     func restore(_ restored: ChatLibrary) throws {
         // 하던 일이 끝나면서 되살린 기록에 예전 결과를 섞지 않게 한다.
-        guard libraryWork == nil, savingEvents.isEmpty else { throw BackupError.busy }
+        guard libraryWork == nil, savingEvents.isEmpty, movingFiles.isEmpty else { throw BackupError.busy }
         let target = try store ?? ChatStore(file: Self.libraryFile, key: LibraryKey.load(mayCreate: true))
         try target.replaceKeepingCopy(with: restored)
         store = target
@@ -130,7 +140,7 @@ final class AppModel {
     // MARK: Chat
 
     /// 요청을 보내고 그 요청이 속한 채팅을 돌려준다. 필요하면 채팅을 새로 만든다.
-    func send(_ text: String, in chatID: UUID?, projectID: UUID? = nil) -> UUID? {
+    func send(_ text: String, in chatID: UUID?, projectID: UUID? = nil, attachment: URL? = nil) -> UUID? {
         guard activity == nil, text.nonBlank != nil else { return nil }
         let chat = chatID.flatMap(library.chat) ?? Chat(projectID: projectID)
         let history = chat.messages
@@ -138,7 +148,11 @@ final class AppModel {
 
         run(Activity(chatID: chat.id, status: "생각하는 중…")) { [self] in
             do {
-                let content = try await answer(text, history: history, chatID: chat.id)
+                let content = if let attachment {
+                    try await answerAboutAttachment(attachment, request: text, chatID: chat.id)
+                } else {
+                    try await answer(text, history: history, chatID: chat.id)
+                }
                 guard !Task.isCancelled else { return }
                 append(content, to: activity?.chatID ?? chat.id, id: activity?.partial?.id)
             } catch {
@@ -150,16 +164,16 @@ final class AppModel {
         return chat.id
     }
 
-    /// 모델을 쓰는 요청 하나를 시작한다. 진행 중이던 메일 정리는 멈춘 뒤에 시작한다.
+    /// 모델을 쓰는 요청 하나를 시작한다. 진행 중이던 메일과 파일 정리는 멈춘 뒤에 시작한다.
     func run(_ initial: Activity, _ work: @escaping @MainActor () async -> Void) {
         activity = initial
-        let pausedMail = mailTask
-        pausedMail?.cancel()
+        let paused = [mailTask, fileTask].compactMap(\.self)
+        paused.forEach { $0.cancel() }
         // 방금 취소한 요청이 모델에서 완전히 빠진 뒤에 시작한다.
         let previous = task
         task = Task {
             await previous?.value
-            await pausedMail?.value
+            for task in paused { await task.value }
             await work()
             // 취소된 요청은 cancel()이 이미 정리했고, 그사이 새 요청이 시작되었을 수 있다.
             guard !Task.isCancelled else { return }
@@ -284,6 +298,11 @@ final class AppModel {
         guard !Task.isCancelled else { return }
         let partial = ChatMessage(id: activity?.partial?.id ?? UUID(), role: .assistant, content: content)
         activity = Activity(chatID: chatID, status: status, partial: partial)
+    }
+
+    func setStatus(_ status: String, chatID: UUID) {
+        guard !Task.isCancelled else { return }
+        activity = Activity(chatID: chatID, status: status, partial: activity?.partial)
     }
 
     /// 도중에 멈춘 결과도 쓸모가 있다. 예를 들어 그때까지 요약한 메일이 그렇다.

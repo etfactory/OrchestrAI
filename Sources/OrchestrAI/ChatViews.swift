@@ -111,6 +111,8 @@ struct ChatComposer: View {
     var projectID: UUID?
     /// 아직 보내지 않은 글. 입력창이 잠시 사라져도 남도록 부모 화면이 보관한다.
     @Binding var draft: String
+    /// 다음 요청과 함께 보낼 파일. 같은 이유로 부모 화면이 보관한다.
+    @Binding var attachment: URL?
     /// 요청을 담고 있는 채팅을 전달받는다.
     let onSent: (UUID) -> Void
     /// 입력창 위에 카드로 펼친 플러그인.
@@ -128,6 +130,11 @@ struct ChatComposer: View {
             }
             composer
         }
+        .dropDestination(for: URL.self) { files, _ in
+            guard let file = files.first(where: \.isFileURL) else { return false }
+            attachment = file
+            return true
+        }
     }
 
     private func run(_ plugin: InstalledPlugin) {
@@ -138,11 +145,14 @@ struct ChatComposer: View {
     private var composer: some View {
         Composer(
             text: $draft,
+            attachment: $attachment,
             plugins: model.activePlugins,
             onRun: run,
             isWorking: model.activity != nil,
             canCancel: chatID != nil && model.activity?.chatID == chatID,
-            onSend: { if let id = model.send($0, in: chatID, projectID: projectID) { onSent(id) } },
+            onSend: { text, attachment in
+                if let id = model.send(text, in: chatID, projectID: projectID, attachment: attachment) { onSent(id) }
+            },
             onCancel: model.cancel)
     }
 }
@@ -153,21 +163,32 @@ private struct Composer: View {
     /// 보내기 버튼 오른쪽에도 같은 여백이 보이게 한다.
     private static let sendInset: CGFloat = 5
 
+    private static let attachmentRequest = "이 문서를 요약해줘"
+
     @Binding var text: String
+    @Binding var attachment: URL?
     let plugins: [InstalledPlugin]
     let onRun: (InstalledPlugin) -> Void
     let isWorking: Bool
     /// 답을 기다리는 채팅에서만 중단할 수 있다.
     let canCancel: Bool
-    let onSend: (String) -> Void
+    let onSend: (String, URL?) -> Void
     let onCancel: () -> Void
     @FocusState private var isFocused: Bool
 
-    private var canSend: Bool { !isWorking && text.nonBlank != nil }
+    private var canSend: Bool { !isWorking && (text.nonBlank != nil || attachment != nil) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("OrchestrAI에게 맡기기", text: $text, axis: .vertical)
+            if let attachment {
+                HStack(spacing: 4) {
+                    Label(attachment.lastPathComponent, systemImage: "doc.text").lineLimit(1).truncationMode(.middle)
+                    IconButton(title: "파일 빼기", systemImage: "xmark") { self.attachment = nil }
+                }
+                .foregroundStyle(Theme.accent)
+                .padding(.leading, Self.textInset)
+            }
+            TextField(attachment == nil ? "OrchestrAI에게 맡기기" : "비워 두면 요약합니다. 궁금한 것을 물어봐도 됩니다", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.body)
                 .lineLimit(1...6)
@@ -179,7 +200,9 @@ private struct Composer: View {
                 // 플러그인이 많으면 옆으로 밀어서 본다.
                 ScrollView(.horizontal) {
                     HStack(spacing: 4) {
-                        Button("메일 정리", systemImage: "envelope") { onSend("오늘 온 메일 정리해줘") }.disabled(isWorking)
+                        Button("메일 정리", systemImage: "envelope") { onSend("오늘 온 메일 정리해줘", nil) }.disabled(isWorking)
+                        Button("파일", systemImage: "paperclip") { attachment = chooseFile(.item) ?? attachment }
+                            .help("문서를 읽고 요약하거나 질문에 답합니다. 파일을 여기에 끌어다 놓아도 됩니다")
                         ForEach(plugins) { plugin in
                             Button(plugin.manifest.name, systemImage: "puzzlepiece.extension") { onRun(plugin) }
                         }
@@ -206,8 +229,9 @@ private struct Composer: View {
 
     private func send() {
         guard canSend else { return }
-        onSend(text)
+        onSend(text.nonBlank ?? Self.attachmentRequest, attachment)
         text = ""
+        attachment = nil
     }
 }
 

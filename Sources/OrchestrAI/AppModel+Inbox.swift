@@ -34,6 +34,7 @@ extension AppModel {
                 } else if isAutomatic, AutomationRule.isDue(lastCheck: lastMailCheck, now: .now), MacConditions.now.allowWork {
                     processMail(announcesUrgent: alerts.alertsUrgentMail, while: { self.isAutomatic && MacConditions.now.allowWork })
                 }
+                checkDueFiles()
                 do { try await Task.sleep(for: Self.tick) } catch { return }
             }
         }
@@ -43,7 +44,7 @@ extension AppModel {
     func stopMail() { mailTask?.cancel() }
 
     func processMail(announcesUrgent: Bool, while mayContinue: @escaping @MainActor () -> Bool) {
-        guard mailTask == nil, activity == nil else { return }
+        guard mailTask == nil, fileTask == nil, activity == nil else { return }
         mailProblem = nil
         mailStatus = "메일을 읽는 중…"
         let knownUrgent = Set(library.urgentMail(at: .now, calendar: calendar).map(\.id))
@@ -92,6 +93,8 @@ extension MacConditions {
     private static let mailApp = "com.apple.mail"
 
     var allowWork: Bool { AutomationRule.allowsWork(self) }
+
+    var allowIdleWork: Bool { AutomationRule.allowsIdleWork(self) }
 
     @MainActor static var now: MacConditions {
         let process = ProcessInfo.processInfo

@@ -18,6 +18,9 @@ final class AlertSettings {
     var tracksPromises = defaults.bool(forKey: "tracksPromises") {
         didSet { Self.defaults.set(tracksPromises, forKey: "tracksPromises") }
     }
+    var tidiesFiles = defaults.bool(forKey: "tidiesFiles") {
+        didSet { Self.defaults.set(tidiesFiles, forKey: "tidiesFiles") }
+    }
     /// 자정부터 센 분.
     var briefingMinute = defaults.object(forKey: "briefingMinute") as? Int ?? defaultMinute {
         didSet { Self.defaults.set(briefingMinute, forKey: "briefingMinute") }

@@ -3,11 +3,12 @@ import Foundation
 
 /// 사용자가 고른 폴더 안의 파일 하나.
 public struct DocumentSource: Codable, Hashable, Sendable {
-    public let folder: String
+    /// 추가한 폴더. 채팅에 직접 놓은 파일이면 nil.
+    public let folder: String?
     /// 고른 폴더를 기준으로 한 위치.
     public let path: String
 
-    public init(folder: String, path: String) {
+    public init(folder: String?, path: String) {
         self.folder = folder
         self.path = path
     }
@@ -16,14 +17,8 @@ public struct DocumentSource: Codable, Hashable, Sendable {
 }
 
 public struct IndexedDocument: Codable, Equatable, Sendable {
-    /// 파일이 바뀌었는지 알아보는 값.
-    struct Stamp: Codable, Equatable {
-        let modifiedAt: Date
-        let size: Int
-    }
-
     public let source: DocumentSource
-    let stamp: Stamp
+    let stamp: FileStamp
     let chunks: [String]
     let error: DocumentError?
 
@@ -145,12 +140,12 @@ public struct DocumentIndex: Codable, Equatable, Sendable {
     }
 
     /// 잘린 자리의 문장도 찾을 수 있도록 조금씩 겹쳐 나눈다.
-    static func chunks(of text: String) -> [String] {
+    static func chunks(of text: String, maxLength: Int = maxChunkLength) -> [String] {
         var rest = Substring(text)
         var chunks: [String] = []
-        while let limit = rest.index(rest.startIndex, offsetBy: maxChunkLength, limitedBy: rest.endIndex), limit < rest.endIndex {
+        while let limit = rest.index(rest.startIndex, offsetBy: maxLength, limitedBy: rest.endIndex), limit < rest.endIndex {
             // 되도록 낱말 중간에서 자르지 않는다.
-            let half = rest.index(rest.startIndex, offsetBy: maxChunkLength / 2)
+            let half = rest.index(rest.startIndex, offsetBy: maxLength / 2)
             let end = rest[half..<limit].lastIndex(where: \.isWhitespace) ?? limit
             chunks.append(String(rest[..<end]))
             rest = rest[rest.index(end, offsetBy: -overlap)...]

@@ -82,11 +82,16 @@ struct DocumentAnswerView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text).textSelection(.enabled)
             VStack(alignment: .leading, spacing: 2) {
-                Text("찾아본 파일").font(.caption).foregroundStyle(.secondary)
+                Text("읽은 파일").font(.caption).foregroundStyle(.secondary)
                 ForEach(sources, id: \.self) { source in
-                    Button(source.name, systemImage: "doc.text") { model.reveal(source) }
-                        .buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent)
-                        .help("Finder에서 보기: \(source.path)")
+                    // 채팅에 놓은 파일은 위치를 기억하지 않아 이름만 보여 준다.
+                    if source.folder == nil {
+                        Label(source.name, systemImage: "doc.text").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Button(source.name, systemImage: "doc.text") { model.reveal(source) }
+                            .buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent)
+                            .help("Finder에서 보기: \(source.path)")
+                    }
                 }
             }
         }

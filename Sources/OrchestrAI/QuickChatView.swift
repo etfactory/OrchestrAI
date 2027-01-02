@@ -11,6 +11,7 @@ struct QuickChatView: View {
     let openMainWindow: () -> Void
     @State private var chatID: UUID?
     @State private var draft = ""
+    @State private var attachment: URL?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -73,7 +74,7 @@ struct QuickChatView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        ChatComposer(model: model, chatID: chatID, draft: $draft) { chatID = $0 }.padding(12)
+        ChatComposer(model: model, chatID: chatID, draft: $draft, attachment: $attachment) { chatID = $0 }.padding(12)
     }
 }
 

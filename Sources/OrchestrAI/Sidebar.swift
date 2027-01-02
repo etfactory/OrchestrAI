@@ -30,14 +30,10 @@ struct Sidebar: View {
                     Label("새 채팅", systemImage: "square.and.pencil")
                 }
                 SidebarRow(target: .inbox, selection: $selection) {
-                    HStack {
-                        Label("승인함", systemImage: "tray")
-                        Spacer()
-                        if model.waitingCount > 0 {
-                            Text("\(model.waitingCount)").font(.caption.bold()).foregroundStyle(Theme.accent)
-                                .accessibilityLabel("확인할 항목 \(model.waitingCount)건")
-                        }
-                    }
+                    CountLabel(title: "승인함", systemImage: "tray", count: model.waitingCount)
+                }
+                SidebarRow(target: .files, selection: $selection) {
+                    CountLabel(title: "파일 정리", systemImage: "folder.badge.gearshape", count: model.library.waitingFiles.count)
                 }
                 SidebarRow(target: .documents, selection: $selection) {
                     Label("문서", systemImage: "doc.text.magnifyingglass")
@@ -158,6 +154,24 @@ struct Sidebar: View {
     private func delete(_ chat: Chat) {
         if selection == .chat(chat.id) { selection = .newChat(projectID: nil) }
         model.removeChat(chat.id)
+    }
+}
+
+/// 기다리는 것의 수를 오른쪽 끝에 보여 주는 이름.
+private struct CountLabel: View {
+    let title: String
+    let systemImage: String
+    let count: Int
+
+    var body: some View {
+        HStack {
+            Label(title, systemImage: systemImage)
+            Spacer()
+            if count > 0 {
+                Text("\(count)").font(.caption.bold()).foregroundStyle(Theme.accent)
+                    .accessibilityLabel("확인할 항목 \(count)건")
+            }
+        }
     }
 }
 

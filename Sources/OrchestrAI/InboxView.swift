@@ -72,7 +72,8 @@ struct InboxView: View {
                 if model.mailTask != nil {
                     Button("중지", action: model.stopMail)
                 } else {
-                    Button("지금 확인", action: model.processMailNow).disabled(model.activity != nil)
+                    Button("지금 확인", action: model.processMailNow)
+                        .disabled(model.activity != nil || model.fileTask != nil)
                 }
             }
             if !isCompact {
@@ -152,7 +153,7 @@ private struct AlertControls: View {
 }
 
 /// 이름은 왼쪽 끝, 토글은 오른쪽 끝에 두는 설정 한 줄. 딸린 설정은 토글 바로 왼쪽에 온다.
-private struct SettingRow<Extra: View>: View {
+struct SettingRow<Extra: View>: View {
     let title: String
     @Binding var isOn: Bool
     @ViewBuilder var extra: Extra

@@ -23,7 +23,12 @@ public enum AutomationRule {
     static let minIdleSeconds: TimeInterval = 2 * 60
 
     public static func allowsWork(_ mac: MacConditions) -> Bool {
-        allowsMorningWork(mac) && mac.idleSeconds >= minIdleSeconds
+        allowsMorningWork(mac) && allowsIdleWork(mac)
+    }
+
+    /// Mail이 필요 없는 일의 조건.
+    public static func allowsIdleWork(_ mac: MacConditions) -> Bool {
+        mac.isOnPower && !mac.isStrained && mac.idleSeconds >= minIdleSeconds
     }
 
     /// 아침 브리핑은 Mac을 쓰는 중에도 밀린 메일을 정리할 수 있다.

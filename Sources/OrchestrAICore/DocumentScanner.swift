@@ -2,15 +2,13 @@ import Foundation
 
 /// 폴더를 훑어 새로 생기거나 바뀐 파일만 읽는다. 파일을 바꾸거나 지우지 않는다.
 public enum DocumentScanner {
-    private static let maxFileSize = 30_000_000
     public static let maxDocuments = 3_000
     /// 폴더 하나에서 담을 글의 크기(바이트). 이보다 많으면 찾는 데 몇 초씩 걸린다.
     private static let maxTextLength = 60_000_000
     private static let partialSize = 20
     private static let ignoredFolders: Set = ["node_modules", "Pods", "DerivedData"]
     private static let keys: Set<URLResourceKey> = [
-        .isRegularFileKey, .isDirectoryKey, .contentModificationDateKey, .fileSizeKey, .isUbiquitousItemKey,
-        .ubiquitousItemDownloadingStatusKey,
+        .isRegularFileKey, .isDirectoryKey, .contentModificationDateKey, .fileSizeKey,
     ]
 
     /// 폴더를 열 수 없으면 실패하므로, 부른 쪽은 이전 내용을 그대로 둘 수 있다.
@@ -28,8 +26,7 @@ public enum DocumentScanner {
         for (index, (file, path)) in files.enumerated() {
             try Task.checkCancellation()
             let values = try? file.resourceValues(forKeys: keys)
-            let stamp = IndexedDocument.Stamp(
-                modifiedAt: values?.contentModificationDate ?? .distantPast, size: values?.fileSize ?? 0)
+            let stamp = FileStamp(values)
             let old = unseen.removeValue(forKey: path)
             if let old, old.stamp == stamp, old.error?.isLasting ?? true {
                 documents.append(old)
@@ -38,7 +35,7 @@ public enum DocumentScanner {
             }
             await onProgress(index + 1, files.count)
             let document = try read(
-                file, source: DocumentSource(folder: folder, path: path), stamp: stamp, values: values,
+                file, source: DocumentSource(folder: folder, path: path), stamp: stamp,
                 isFull: textLength >= maxTextLength)
             documents.append(document)
             textLength += document.textLength
@@ -52,13 +49,10 @@ public enum DocumentScanner {
     }
 
     private static func read(
-        _ file: URL, source: DocumentSource, stamp: IndexedDocument.Stamp, values: URLResourceValues?,
-        isFull: Bool
+        _ file: URL, source: DocumentSource, stamp: FileStamp, isFull: Bool
     ) throws -> IndexedDocument {
         do {
-            guard !isOnlineOnly(values) else { throw DocumentError.notDownloaded }
             guard !isFull else { throw DocumentError.folderFull }
-            guard stamp.size <= maxFileSize else { throw DocumentError.tooLarge }
             let text = try autoreleasepool { try DocumentReader.text(of: file) }
             return IndexedDocument(source: source, stamp: stamp, chunks: DocumentIndex.chunks(of: text), error: nil)
         } catch let error as CancellationError {
@@ -66,11 +60,6 @@ public enum DocumentScanner {
         } catch {
             return IndexedDocument(source: source, stamp: stamp, chunks: [], error: error as? DocumentError ?? .unreadable)
         }
-    }
-
-    /// 읽으면 내려받기가 시작되므로 건드리지 않는다.
-    private static func isOnlineOnly(_ values: URLResourceValues?) -> Bool {
-        values?.isUbiquitousItem == true && values?.ubiquitousItemDownloadingStatus == .notDownloaded
     }
 
     private static func files(in root: URL) throws -> (files: [(file: URL, path: String)], isComplete: Bool) {

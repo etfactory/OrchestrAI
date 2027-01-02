@@ -77,7 +77,7 @@ extension AppModel {
         guard !documentFolders.ids.isEmpty else { return hasUnsavedDocuments = FileManager.default.fileExists(atPath: file.path) }
         guard let key = try? LibraryKey.load(mayCreate: false) else { return }
         let saved = await Task.detached { DocumentIndex.load(from: file, key: key) }.value?.documents ?? []
-        let kept = saved.filter { documentFolders.ids.contains($0.source.folder) }
+        let kept = saved.filter { document in documentFolders.ids.contains { $0 == document.source.folder } }
         documents = DocumentIndex(documents: kept)
         hasUnsavedDocuments = kept.count != saved.count
     }
@@ -160,9 +160,10 @@ extension AppModel {
 
     /// 파일을 실행하지 않고 Finder에서 위치만 보여 준다.
     func reveal(_ source: DocumentSource) {
+        guard let folder = source.folder else { return }
         Task {
             do {
-                try await documentFolders.use(source.folder) { root in
+                try await documentFolders.use(folder) { root in
                     let file = root.appending(path: source.path)
                     guard FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileNoSuchFile) }
                     await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([file]) }

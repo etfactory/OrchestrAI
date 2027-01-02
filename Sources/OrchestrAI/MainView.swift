@@ -3,11 +3,13 @@ import SwiftUI
 
 struct MainView: View {
     @State private var draft = ""
+    @State private var attachment: URL?
     enum Selection: Hashable {
         case newChat(projectID: UUID?)
         case chat(UUID)
         case inbox
         case documents
+        case files
         case plugins
     }
 
@@ -31,6 +33,8 @@ struct MainView: View {
                     InboxView(model: model)
                 } else if selection == .documents {
                     DocumentsView(model: model)
+                } else if selection == .files {
+                    FilesView(model: model)
                 } else if selection == .plugins {
                     PluginsView(model: model)
                 } else {
@@ -87,7 +91,9 @@ struct MainView: View {
     }
 
     private func composer(chatID: UUID?) -> some View {
-        ChatComposer(model: model, chatID: chatID, projectID: newChatProject?.id, draft: $draft) { model.selection = .chat($0) }
+        ChatComposer(
+            model: model, chatID: chatID, projectID: newChatProject?.id, draft: $draft, attachment: $attachment
+        ) { model.selection = .chat($0) }
             .frame(maxWidth: 680)
     }
 }
