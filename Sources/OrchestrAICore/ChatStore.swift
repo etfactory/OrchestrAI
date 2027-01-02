@@ -39,8 +39,7 @@ public struct ChatStore: Sendable {
         let json = isEncrypted ? try decrypt(stored.dropFirst(Self.header.count)) : stored
         guard let library = try? JSONDecoder().decode(ChatLibrary.self, from: json) else {
             // 다음에 저장할 때 덮어쓰지 않도록 따로 옮겨 둔다.
-            let backup = file.deletingLastPathComponent().appending(
-                path: "library-\(UUID().uuidString).backup.\(isEncrypted ? "locked" : "json")")
+            let backup = backupFile(isEncrypted: isEncrypted)
             try FileManager.default.moveItem(at: file, to: backup)
             throw ChatStoreError.unreadable(backup: backup.lastPathComponent)
         }
@@ -51,13 +50,25 @@ public struct ChatStore: Sendable {
 
     public func save(_ library: ChatLibrary) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let box = try ChaChaPoly.seal(JSONEncoder().encode(library), using: key)
-        try (Self.header + box.combined).write(to: file, options: .atomic)
+        try (Self.header + LibraryCipher.seal(library, with: key)).write(to: file, options: .atomic)
+    }
+
+    /// 파일을 통째로 새 내용으로 바꾼다. 잘못 골랐거나 잃은 열쇠를 되찾을 때를 위해 사본을 남긴다.
+    public func replaceKeepingCopy(with library: ChatLibrary) throws {
+        if FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.copyItem(at: file, to: backupFile(isEncrypted: Self.isEncrypted(file)))
+        }
+        try save(library)
+    }
+
+    private func backupFile(isEncrypted: Bool) -> URL {
+        file.deletingLastPathComponent()
+            .appending(path: "library-\(UUID().uuidString).backup.\(isEncrypted ? "locked" : "json")")
     }
 
     private func decrypt(_ data: Data) throws -> Data {
         do {
-            return try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: data), using: key)
+            return try LibraryCipher.open(data, with: key)
         } catch {
             throw ChatStoreError.wrongKey
         }

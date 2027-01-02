@@ -28,6 +28,8 @@ final class AppModel {
     var notice: String?
     /// 대화가 저장되지 않는 이유. 저장할 수 있으면 nil.
     private(set) var storageProblem: String?
+    /// 백업을 만들거나 되살리는 창. 닫혀 있으면 nil.
+    var backupPrompt: BackupPrompt?
     /// 메인 창에 보이는 것.
     var selection: MainView.Selection? = .newChat(projectID: nil)
     /// 메뉴 막대 창에 보이는 것. 알림에서 승인함을 열 수 있도록 여기에 둔다.
@@ -62,6 +64,7 @@ final class AppModel {
     private var task: Task<Void, Never>?
     /// 저장된 채팅을 열지 못하면 nil. 이때는 저장하지 않아 기존 파일을 덮어쓰지 않는다.
     private var store: ChatStore?
+    private static let libraryFile = URL.applicationSupportDirectory.appending(path: "OrchestrAI/library.json")
     let engine = GemmaEngine()
     let calendar = Calendar(identifier: .gregorian)
     private let calendarService = CalendarService()
@@ -73,7 +76,7 @@ final class AppModel {
 
     /// 저장된 대화를 연다. 열지 못하면 이유를 남겨, 저장되지 않는 동안 화면에 계속 보이게 한다.
     func openLibrary() {
-        let file = URL.applicationSupportDirectory.appending(path: "OrchestrAI/library.json")
+        let file = Self.libraryFile
         do {
             let opened = ChatStore(file: file, key: try LibraryKey.load(mayCreate: !ChatStore.isEncrypted(file)))
             do {
@@ -90,6 +93,22 @@ final class AppModel {
                 기존 대화는 그대로 있습니다. 새로 시작하려면 앱을 끄고 이 파일을 다른 곳으로 옮기세요: \(file.path)
                 """
         }
+    }
+
+    /// 모든 기록을 백업의 내용으로 바꾼다. 저장하지 못하면 지금 기록을 그대로 둔다.
+    func restore(_ restored: ChatLibrary) throws {
+        // 하던 일이 끝나면서 되살린 기록에 예전 결과를 섞지 않게 한다.
+        guard workStatus == nil, savingEvents.isEmpty else { throw BackupError.busy }
+        let target = try store ?? ChatStore(file: Self.libraryFile, key: LibraryKey.load(mayCreate: true))
+        try target.replaceKeepingCopy(with: restored)
+        store = target
+        storageProblem = nil
+        // 카드가 사라진 플러그인이 사진 폴더를 계속 차지하지 않게 한다.
+        library.plugins.map(\.id).filter { id in !restored.plugins.contains { $0.id == id } }
+            .forEach(captureFolders.forget)
+        library = restored
+        replies = [:]
+        selection = .newChat(projectID: nil)
     }
 
     // MARK: Chat

@@ -133,6 +133,18 @@ struct ChatStoreTests {
         #expect(backups.count == 1)
         #expect(try Data(contentsOf: backups[0]) == Data("broken".utf8))
     }
+
+    @Test func keepsACopyOfTheOldFileWhenReplacingIt() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try ChatStore(file: file, key: key).save(library)
+        let locked = try Data(contentsOf: file)
+        let store = ChatStore(file: file, key: SymmetricKey(size: .bits256))
+        try store.replaceKeepingCopy(with: ChatLibrary())
+        #expect(try store.load() == ChatLibrary())
+        let copies = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "locked" }
+        #expect(try copies.map { try Data(contentsOf: $0) } == [locked])
+    }
 }
 
 struct TranscriptTests {

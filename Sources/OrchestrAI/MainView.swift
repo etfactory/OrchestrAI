@@ -36,8 +36,11 @@ struct MainView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .safeAreaInset(edge: .top, spacing: 0) { StorageWarning(model: model) }
+        .safeAreaInset(edge: .top, spacing: 0) { StorageWarning(model: model, canRestore: true) }
         .frame(minWidth: 820, minHeight: 560)
+        .sheet(isPresented: isPresented($model.backupPrompt)) {
+            if let prompt = model.backupPrompt { BackupSheet(model: model, prompt: prompt) }
+        }
         .noticeAlert(model)
         .appStyle()
     }

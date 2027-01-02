@@ -86,6 +86,8 @@ struct MinutePicker: View {
 /// 저장되지 않는 것을 모르고 계속 쓰지 않도록, 해결될 때까지 창 위쪽에 남는 안내.
 struct StorageWarning: View {
     let model: AppModel
+    /// 암호를 묻는 창은 메인 창에만 붙는다.
+    var canRestore = false
 
     var body: some View {
         if let problem = model.storageProblem {
@@ -99,6 +101,7 @@ struct StorageWarning: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
                 Spacer()
+                if canRestore { Button("백업 가져오기…", action: model.startRestore) }
                 Button("다시 열기", action: model.openLibrary)
                     .disabled(model.workStatus != nil)
                     .help("저장된 대화를 다시 엽니다. 그사이에 한 일은 사라집니다")

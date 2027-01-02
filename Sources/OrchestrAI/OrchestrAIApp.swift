@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 @MainActor
-final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     private static let menuBarIconHeight: CGFloat = 14
     private let model = AppModel()
     private let popover = NSPopover()
@@ -25,7 +25,11 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         model.notifier.start()
         let isLoginLaunch = LoginItem.launchedApp
-        NSApp.mainMenu = MainMenu.make(loginItem: loginItem.makeMenuItem())
+        NSApp.mainMenu = MainMenu.make(
+            loginItem: loginItem.makeMenuItem(),
+            fileItems: [
+                menuItem("백업 내보내기…", #selector(exportBackup)), menuItem("백업 가져오기…", #selector(importBackup)),
+            ])
         popover.contentViewController = NSHostingController(
             rootView: QuickChatView(model: model) { [weak self] in self?.showMainWindow() })
         popover.behavior = .transient
@@ -69,6 +73,25 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+    }
+
+    private func menuItem(_ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    /// 메인 창에 다른 창이 붙어 있으면 백업 창을 띄울 수 없다.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { window?.attachedSheet == nil }
+
+    @objc private func exportBackup() {
+        showMainWindow()
+        model.startExport()
+    }
+
+    @objc private func importBackup() {
+        showMainWindow()
+        model.startRestore()
     }
 
     private func makeWindow() -> NSWindow {

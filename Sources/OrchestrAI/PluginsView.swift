@@ -92,17 +92,6 @@ struct PluginsView: View {
     }
 }
 
-@MainActor
-private func chooseFile(_ type: UTType, message: String = "") -> URL? {
-    let panel = NSOpenPanel()
-    panel.message = message
-    panel.canChooseDirectories = type == .folder
-    panel.canChooseFiles = type != .folder
-    panel.canCreateDirectories = type == .folder
-    panel.allowedContentTypes = [type]
-    return panel.runModal() == .OK ? panel.url : nil
-}
-
 private struct CaptureFolderRow: View {
     let model: AppModel
     let plugin: InstalledPlugin
