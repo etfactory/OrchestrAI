@@ -20,8 +20,6 @@ struct OutsideNewsTests {
 
     @Test func connectsOnlyToSecureAddresses() {
         #expect(NewsSource.allCases.allSatisfy { $0.address.scheme == "https" })
-        #expect(Region.allCases.allSatisfy { $0.weatherAddress.host() == "api.open-meteo.com" })
-        #expect(Region.seoul.weatherAddress.query()?.contains("latitude=37.57&longitude=126.98") == true)
     }
 
     @Test func readsOnlyTitlesAndSecureLinks() {

@@ -1,46 +1,5 @@
 import Foundation
 
-/// 날씨를 볼 지역. 도우미에는 주소가 아니라 이 이름만 넘기므로 정해진 곳에만 연결된다.
-public enum Region: String, CaseIterable, Codable, Sendable {
-    case seoul, busan, daegu, incheon, gwangju, daejeon, ulsan, sejong, suwon, chuncheon, gangneung, cheongju, jeonju, mokpo, pohang, changwon, jeju
-
-    public var title: String { place.title }
-
-    public var weatherAddress: URL {
-        var address = URLComponents()
-        (address.scheme, address.host, address.path) = ("https", "api.open-meteo.com", "/v1/forecast")
-        address.queryItems = [
-            .init(name: "latitude", value: "\(place.latitude)"), .init(name: "longitude", value: "\(place.longitude)"),
-            .init(name: "current", value: "temperature_2m,weather_code"),
-            .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
-            .init(name: "timezone", value: "Asia/Seoul"), .init(name: "forecast_days", value: "1"),
-        ]
-        return address.url!
-    }
-
-    private var place: (title: String, latitude: Double, longitude: Double) {
-        switch self {
-        case .seoul: ("서울", 37.57, 126.98)
-        case .busan: ("부산", 35.18, 129.08)
-        case .daegu: ("대구", 35.87, 128.60)
-        case .incheon: ("인천", 37.46, 126.71)
-        case .gwangju: ("광주", 35.16, 126.85)
-        case .daejeon: ("대전", 36.35, 127.38)
-        case .ulsan: ("울산", 35.54, 129.31)
-        case .sejong: ("세종", 36.48, 127.29)
-        case .suwon: ("수원", 37.26, 127.03)
-        case .chuncheon: ("춘천", 37.88, 127.73)
-        case .gangneung: ("강릉", 37.75, 128.88)
-        case .cheongju: ("청주", 36.64, 127.49)
-        case .jeonju: ("전주", 35.82, 127.15)
-        case .mokpo: ("목포", 34.81, 126.39)
-        case .pohang: ("포항", 36.02, 129.34)
-        case .changwon: ("창원", 35.23, 128.68)
-        case .jeju: ("제주", 33.50, 126.53)
-        }
-    }
-}
-
 /// 헤드라인을 받을 언론사. 자동으로 읽어도 되도록 언론사가 직접 제공하는 RSS만 쓴다.
 public enum NewsSource: String, CaseIterable, Codable, Sendable {
     case sbs, yonhap, hani, khan, etnews

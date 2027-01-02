@@ -31,8 +31,8 @@ final class AlertSettings {
         didSet { Self.defaults.set(pluginMinute, forKey: "pluginMinute") }
     }
     /// 날씨를 볼 지역. 고르지 않으면 날씨 서비스에 연결하지 않는다.
-    var region = defaults.string(forKey: "weatherRegion").flatMap(Region.init) {
-        didSet { Self.defaults.set(region?.rawValue, forKey: "weatherRegion") }
+    var region = defaults.data(forKey: "weatherPlace").flatMap({ try? JSONDecoder().decode(Region.self, from: $0) }) {
+        didSet { Self.defaults.set(region.flatMap { try? JSONEncoder().encode($0) }, forKey: "weatherPlace") }
     }
     var newsSources = (defaults.stringArray(forKey: "newsSources") ?? []).compactMap(NewsSource.init) {
         didSet { Self.defaults.set(newsSources.map(\.rawValue), forKey: "newsSources") }

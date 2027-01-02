@@ -136,24 +136,14 @@ private struct TodaySettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("받아 볼 것").font(.headline)
-            HStack {
-                Text("날씨 지역")
-                Spacer()
-                Picker("날씨 지역", selection: Binding(
-                    get: { model.alerts.region }, set: { region in Task { await model.setRegion(region) } })
-                ) {
-                    Text("받지 않음").tag(Region?.none)
-                    ForEach(Region.allCases, id: \.self) { Text($0.title).tag(Region?.some($0)) }
-                }
-                .labelsHidden().fixedSize()
-            }
+            RegionPicker(region: model.alerts.region) { region in Task { await model.setRegion(region) } }
             ForEach(NewsSource.allCases, id: \.self) { source in
                 SettingRow(title: "\(source.title) 헤드라인", isOn: Binding(
                     get: { model.alerts.newsSources.contains(source) },
                     set: { isOn in Task { await model.setNews(source, isOn: isOn) } }))
             }
             BriefingSetting(model: model)
-            Text("고른 지역은 날씨 서비스에 전달됩니다. 이 화면을 열거나 아침 브리핑을 만들 때만 연결하고, 메일과 일정은 밖으로 보내지 않습니다.")
+            Text("고른 지역의 대략적인 위치(약 1km 단위)가 날씨 서비스에 전달됩니다. 이 화면을 열거나 아침 브리핑을 만들 때만 연결하고, 메일과 일정은 밖으로 보내지 않습니다.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .card()

@@ -13,6 +13,7 @@ helpers=(MailReader PluginReader)
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Support/Info.plist "$app/Contents/Info.plist"
+cp Support/Regions.tsv "$app/Contents/Resources/Regions.tsv"
 cp Support/Logo.svg "$app/Contents/Resources/Logo.svg"
 cp Support/MenuBarIcon.svg "$app/Contents/Resources/MenuBarIcon.svg"
 cp Support/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
