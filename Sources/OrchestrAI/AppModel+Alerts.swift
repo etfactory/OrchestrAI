@@ -47,9 +47,12 @@ extension AppModel {
         // 채팅 요청이 먼저다. 브리핑은 남겨 두었다가 1분 뒤에 다시 시도한다.
         guard activity == nil else { return }
         if isAutomatic, AutomationRule.allowsMorningWork(.now) {
-            // 파일을 살펴보는 중이면 메일을 정리할 수 없으므로 먼저 멈춘다.
-            fileTask?.cancel()
-            await fileTask?.value
+            // 모델이 다른 일을 하는 중이면 메일을 정리할 수 없으므로 먼저 멈춘다.
+            // 기다리는 동안 새로 시작한 일도 멈춘다.
+            while let task = fileTask ?? watchTask {
+                task.cancel()
+                await task.value
+            }
             processMail(
                 announcesUrgent: alerts.alertsUrgentMail,
                 while: { self.isAutomatic && AutomationRule.allowsMorningWork(.now) })

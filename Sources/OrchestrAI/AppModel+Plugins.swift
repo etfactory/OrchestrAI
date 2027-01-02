@@ -49,14 +49,20 @@ extension AppModel {
     func refreshPlugin(_ manifest: PluginManifest) {
         guard !refreshingPlugins.contains(manifest.id) else { return }
         refreshingPlugins = refreshingPlugins.union([manifest.id])
-        // 한 페이지가 멈춰 도우미가 끝나도 다른 읽기가 함께 끊기지 않도록 차례로 읽는다.
-        pluginQueue = Task { [previous = pluginQueue] in
-            await previous?.value
+        readPageInTurn { [self] in
             let result = await fetch(manifest)
             refreshingPlugins = refreshingPlugins.subtracting([manifest.id])
             if let result { commit(library.recording(result, for: manifest, now: .now)) }
             // 읽는 동안 새것으로 바꾼 플러그인은 이제 읽는다.
             refreshDuePlugins()
+        }
+    }
+
+    /// 한 페이지가 멈춰 도우미가 끝나도 다른 읽기가 함께 끊기지 않도록 차례로 읽는다.
+    func readPageInTurn(_ work: @escaping @MainActor () async -> Void) {
+        pageQueue = Task { [previous = pageQueue] in
+            await previous?.value
+            await work()
         }
     }
 
@@ -89,11 +95,14 @@ extension AppModel {
                 }
             }
             return .success(content.values)
-        } catch let failure as HelperConnection.Failure {
-            return .failure(.init(reason: failure.isDisconnected ? "페이지가 응답하지 않아 멈췄습니다." : failure.detail))
         } catch {
-            return .failure(.init(reason: error.localizedDescription))
+            return .failure(Self.pageFailure(error))
         }
+    }
+
+    static func pageFailure(_ error: any Error) -> InstalledPlugin.Failure {
+        guard let failure = error as? HelperConnection.Failure else { return .init(reason: error.localizedDescription) }
+        return .init(reason: failure.isDisconnected ? "페이지가 응답하지 않아 멈췄습니다." : failure.detail)
     }
 
     /// 사진이 커도 화면이 멈추지 않도록 다른 스레드에서 쓴다.
@@ -101,7 +110,7 @@ extension AppModel {
     private static func save(_ content: PageContent, to folder: URL) async throws { try content.saveImages(to: folder) }
 
     @concurrent
-    private static func read(_ manifest: PluginManifest) async throws -> PageContent {
+    static func read(_ manifest: PluginManifest) async throws -> PageContent {
         let request = try JSONEncoder().encode(manifest)
         let reply = try await HelperConnection.request(
             PageReader.serviceName, interface: { NSXPCInterface(with: PageReading.self) }, as: PageReading.self

@@ -53,6 +53,8 @@ public struct PluginManifest: Codable, Equatable, Identifiable, Sendable {
     private static let widths = 320...1_600
     /// 휴대전화와 비슷한 너비.
     private static let defaultWidth = 480
+    /// 좁으면 글을 숨기는 사이트가 많아 데스크톱 너비로 연다.
+    private static let watchWidth = 1_280
     private static let maxSize = 20_000
     private static let maxNameLength = 40
     private static let maxCount = 10
@@ -74,6 +76,22 @@ public struct PluginManifest: Codable, Equatable, Identifiable, Sendable {
     /// 사진을 찍기 전에 숨길 부분.
     public let hide: [String]?
     public let captures: [Capture]?
+    /// 페이지의 글 전체를 읽는다. 움직이는 부분이 있어도 기다리는 시간이 끝나면 그때의 글을 쓴다.
+    private let watches: Bool?
+
+    private static let watchedField = "page"
+
+    /// 바뀌는지 지켜볼 페이지의 설명서.
+    init(watching url: URL) throws {
+        let json: [String: Any] = [
+            "format": Self.format, "id": "watch", "name": "페이지", "url": url.absoluteString, "width": Self.watchWidth,
+            "fields": [Self.watchedField: "body"], "card": ["title": "", "body": ""], "watches": true,
+        ]
+        try self.init(json: JSONSerialization.data(withJSONObject: json))
+    }
+
+    public var isWatch: Bool { watches == true }
+    public func watchedText(in content: PageContent) -> String { content.values[Self.watchedField] ?? "" }
 
     public init(json: Data) throws {
         guard json.count <= Self.maxSize else { throw PluginError.tooLarge }
@@ -90,7 +108,9 @@ public struct PluginManifest: Codable, Equatable, Identifiable, Sendable {
 
     /// 페이지가 스스로 다른 사이트로 옮겨 가지 못하게 한다.
     public func allowsNavigation(to target: URL?) -> Bool {
-        target?.scheme == "https" && target?.host()?.lowercased() == host
+        guard target?.scheme == "https", let targetHost = target?.host()?.lowercased() else { return false }
+        // 지켜보는 페이지는 주소창의 주소를 그대로 받으므로 www가 붙거나 빠진 같은 사이트까지 허용한다.
+        return targetHost == host || (isWatch && (targetHost == "www." + host || "www." + targetHost == host))
     }
 
     public func cardTitle(_ values: [String: String]) -> String { fill(card.title, with: values) }

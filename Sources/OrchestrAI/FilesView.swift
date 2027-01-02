@@ -47,7 +47,7 @@ struct FilesView: View {
                 if model.fileTask != nil {
                     Button("중지") { model.fileTask?.cancel() }
                 } else if model.hasTidyFolder {
-                    Button("지금 살펴보기", action: model.checkFilesNow).disabled(model.activity != nil || model.mailTask != nil)
+                    Button("지금 살펴보기", action: model.checkFilesNow).disabled(model.isModelBusy)
                 }
             }
             Text("폴더에 새로 생긴 파일을 읽고 알아보기 쉬운 이름과 넣을 곳을 제안합니다. ‘옮기기’를 누를 때만 그 폴더 안의 하위 폴더로 옮기고, 지우거나 덮어쓰지 않습니다.")

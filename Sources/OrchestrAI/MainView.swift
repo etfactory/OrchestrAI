@@ -10,6 +10,7 @@ struct MainView: View {
         case inbox
         case documents
         case files
+        case watches
         case plugins
     }
 
@@ -35,6 +36,8 @@ struct MainView: View {
                     DocumentsView(model: model)
                 } else if selection == .files {
                     FilesView(model: model)
+                } else if selection == .watches {
+                    WatchesView(model: model)
                 } else if selection == .plugins {
                     PluginsView(model: model)
                 } else {

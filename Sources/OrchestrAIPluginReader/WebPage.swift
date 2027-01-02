@@ -25,10 +25,13 @@ enum PageError: LocalizedError {
 final class WebPage: NSObject, WKNavigationDelegate {
     /// 단계나 사진 하나마다 기다리는 시간.
     private static let timeout: Duration = .seconds(30)
+    /// 지켜보는 페이지에 계속 움직이는 부분이 있으면 이만큼만 기다리고 그때의 글을 쓴다.
+    private static let watchTimeout: Duration = .seconds(12)
     private static let pollInterval: Duration = .milliseconds(250)
     /// 이만큼 이어서 같아야 다 바뀐 것으로 본다. 항목마다 따로 불러오는 사이트에서 이전 글을 읽지 않게 한다.
     private static let settledCount = 8
     private static let maxValueLength = 2_000
+    private static let maxWatchedLength = 30_000
     private static let minPageHeight: CGFloat = 1_000
     private static let maxPageHeight: CGFloat = 16_000
     private static let captureMargin: CGFloat = 12
@@ -180,7 +183,7 @@ final class WebPage: NSObject, WKNavigationDelegate {
                 """
                 return Object.fromEntries(Object.entries(fields).map(([name, selector]) =>
                     [name, (document.querySelector(selector)?.innerText ?? "").trim().slice(0, limit)]))
-                """, ["fields": fields, "limit": Self.maxValueLength]) as? [String: String] ?? [:]
+                """, ["fields": fields, "limit": manifest.isWatch ? Self.maxWatchedLength : Self.maxValueLength]) as? [String: String] ?? [:]
             missing = fields.keys.filter { values[$0, default: ""].isEmpty }.sorted()
             return missing.isEmpty ? values : nil
         }
@@ -192,11 +195,12 @@ final class WebPage: NSObject, WKNavigationDelegate {
     ) async throws -> Value {
         var last: Value?
         var sameCount = 0
+        let watchDeadline = ContinuousClock.now + Self.watchTimeout
         while true {
             let value = await read()
             sameCount = value != nil && value == last ? sameCount + 1 : 0
             last = value
-            if let value, sameCount >= Self.settledCount { return value }
+            if let value, sameCount >= Self.settledCount || (manifest.isWatch && ContinuousClock.now >= watchDeadline) { return value }
             try await pause(waitingFor: target())
         }
     }
@@ -224,7 +228,7 @@ final class WebPage: NSObject, WKNavigationDelegate {
         guard action.targetFrame?.isMainFrame != false else { return .allow }
         if manifest.allowsNavigation(to: action.request.url) { return .allow }
         if action.targetFrame != nil {
-            let reason = "사이트가 다른 곳(\(action.request.url?.host() ?? "알 수 없음"))으로 옮겨 가려고 해서 막았습니다. 맞는 곳이면 url을 그 주소로 바꿔 주세요."
+            let reason = "사이트가 다른 곳(\(action.request.url?.host() ?? "알 수 없음"))으로 옮겨 가려고 해서 막았습니다. 맞는 곳이면 그 주소를 써 주세요."
             blockedMove = reason
             fail(reason)
         }

@@ -8,8 +8,8 @@ extension AppModel {
 
     /// 화면이 지켜보는 시계를 쓰므로, 일정이 지나가도 개수가 줄어든다.
     var waitingMail: [InboxItem] { library.waitingMail(at: clock, calendar: calendar) }
-    /// 사용자가 지금 봐야 하는 메일과 약속의 수.
-    var waitingCount: Int { waitingMail.count + pressingPromises.count }
+    /// 사용자가 지금 봐야 하는 메일, 약속, 페이지 변화의 수.
+    var waitingCount: Int { waitingMail.count + pressingPromises.count + library.unseenWatches.count }
 
     func finishMail(_ id: String) { commit(library.finishingMail(id)) }
 
@@ -28,6 +28,7 @@ extension AppModel {
                 clock = .now
                 refreshDuePlugins()
                 refreshDueDocuments()
+                checkDueWatches()
                 await remindPromises()
                 if isBriefingDue {
                     await showBriefing()
@@ -35,6 +36,7 @@ extension AppModel {
                     processMail(announcesUrgent: alerts.alertsUrgentMail, while: { self.isAutomatic && MacConditions.now.allowWork })
                 }
                 checkDueFiles()
+                judgeWatches()
                 do { try await Task.sleep(for: Self.tick) } catch { return }
             }
         }
@@ -44,7 +46,7 @@ extension AppModel {
     func stopMail() { mailTask?.cancel() }
 
     func processMail(announcesUrgent: Bool, while mayContinue: @escaping @MainActor () -> Bool) {
-        guard mailTask == nil, fileTask == nil, activity == nil else { return }
+        guard !isModelBusy else { return }
         mailProblem = nil
         mailStatus = "메일을 읽는 중…"
         let knownUrgent = Set(library.urgentMail(at: .now, calendar: calendar).map(\.id))

@@ -15,6 +15,9 @@ struct InboxView: View {
     /// 화면을 열 때 있던 약속은 메일 위에, 그 뒤에 찾은 약속은 메일 아래에 둔다. 카드가 밀리지 않게 하기 위해서다.
     @State private var knownPromiseIDs: [String] = []
     @State private var newPromiseIDs: [String] = []
+    /// 페이지 변화도 약속과 같은 이유로 나누어 둔다.
+    @State private var knownWatchIDs: [UUID] = []
+    @State private var newWatchIDs: [UUID] = []
     @State private var showsRest = false
 
     private var waitingIDs: [String] { model.waitingMail.map(\.id) }
@@ -22,6 +25,7 @@ struct InboxView: View {
     private var shown: [InboxItem] { shownIDs.compactMap { id in model.library.inbox.first { $0.id == id } } }
     private var rest: [InboxItem] { model.library.inbox.filter { !shownIDs.contains($0.id) }.reversed() }
 
+    private var unseenWatchIDs: [UUID] { model.library.unseenWatches.map(\.id) }
     private var openPromiseIDs: [String] { model.library.openPromises.map(\.id) }
     private var unreadSentCount: Int { model.library.unreadSentCount + model.skippedSentCount }
 
@@ -30,6 +34,7 @@ struct InboxView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 ForEach(model.activePlugins) { PluginCard(model: model, plugin: $0) }
+                watchSection(knownWatchIDs)
                 promiseSection(knownPromiseIDs, title: "내가 한 약속")
                 if shown.isEmpty {
                     Text("확인할 메일이 없습니다.").foregroundStyle(.secondary)
@@ -37,6 +42,7 @@ struct InboxView: View {
                 ForEach(shown) { InboxCard(model: model, item: $0, standing: standings[$0.id]) }
                 // 메일을 정리하는 동안은 위쪽 카드가 늘어나 이 자리가 밀리므로 누르지 못하게 한다.
                 promiseSection(newPromiseIDs, title: "새로 찾은 약속").disabled(model.mailTask != nil)
+                watchSection(newWatchIDs).disabled(model.mailTask != nil)
                 if !rest.isEmpty { restSection }
             }
             .frame(maxWidth: Self.maxWidth, alignment: .leading)
@@ -49,6 +55,11 @@ struct InboxView: View {
             showNewMail()
             knownPromiseIDs = openPromiseIDs
             newPromiseIDs = []
+            knownWatchIDs = unseenWatchIDs
+            newWatchIDs = []
+        }
+        .onChange(of: unseenWatchIDs) {
+            newWatchIDs += unseenWatchIDs.filter { !(knownWatchIDs + newWatchIDs).contains($0) }
         }
         .onChange(of: openPromiseIDs) {
             newPromiseIDs += openPromiseIDs.filter { !(knownPromiseIDs + newPromiseIDs).contains($0) }
@@ -73,7 +84,7 @@ struct InboxView: View {
                     Button("중지", action: model.stopMail)
                 } else {
                     Button("지금 확인", action: model.processMailNow)
-                        .disabled(model.activity != nil || model.fileTask != nil)
+                        .disabled(model.isModelBusy)
                 }
             }
             if !isCompact {
@@ -94,6 +105,14 @@ struct InboxView: View {
                 Text("보낸 메일 \(unreadSentCount)통은 약속이 있는지 읽지 못했습니다.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    @ViewBuilder private func watchSection(_ ids: [UUID]) -> some View {
+        let watches = ids.compactMap { id in model.library.watches.first { $0.id == id } }
+        if !watches.isEmpty {
+            Text("바뀐 페이지").font(.headline).foregroundStyle(.secondary)
+            ForEach(watches) { WatchAlertCard(model: model, watch: $0) }
         }
     }
 

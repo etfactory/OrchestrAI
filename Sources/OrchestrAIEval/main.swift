@@ -3,7 +3,7 @@ import OrchestrAICore
 import OrchestrAILLM
 
 // 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
-// "requests", "documents", "files", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
+// "requests", "documents", "files", "watches", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 // 실행한 날에 따라 결과가 달라지지 않도록 날짜를 고정한다.
@@ -119,6 +119,24 @@ if part == nil || part == "files" {
             return "\(text.contains("150만") ? "위약금 찾음" : "위약금 빠짐") | \(text)"
         }
     }
+}
+
+if part == nil || part == "watches" {
+    var passed = 0
+    for test in watchCases {
+        let watch = try PageWatch(address: "example.com", name: "예시 페이지", condition: test.condition, interval: 60)
+        let library = [test.before, test.after].reduce(ChatLibrary().adding(watch)) {
+            $0.recordingPage(.success($1), for: watch.id, now: now)
+        }
+        guard let changed = library.watches.first, let change = changed.change else { continue }
+        await measure("\(test.condition.nonBlank ?? "(아무 변화)"): \(change.added.joined(separator: " / "))") { () -> String in
+            let verdict = try await PageJudge(model: engine).judge(change, for: changed)
+            let isRight = "\(verdict)".hasPrefix(test.expected)
+            passed += isRight ? 1 : 0
+            return "\(isRight ? "맞음" : "틀림, 기대 \(test.expected)") | \(verdict)"
+        }
+    }
+    print("\n페이지 변화: \(passed)/\(watchCases.count)")
 }
 
 let cases = mailCases(receivedAt: now)

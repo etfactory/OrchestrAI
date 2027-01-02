@@ -6,7 +6,7 @@ public struct MacConditions: Sendable {
     public let idleSeconds: TimeInterval
     let isMailOpen: Bool
     /// 발열이 심하거나 저전력 모드인 상태.
-    let isStrained: Bool
+    public let isStrained: Bool
 
     public init(isOnPower: Bool, idleSeconds: TimeInterval, isMailOpen: Bool, isStrained: Bool) {
         self.isOnPower = isOnPower
