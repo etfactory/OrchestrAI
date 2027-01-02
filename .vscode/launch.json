@@ -79,6 +79,26 @@
             "target": "OrchestrAIPluginReader",
             "configuration": "release",
             "preLaunchTask": "swift: Build Release OrchestrAIPluginReader"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Debug OrchestrAIDockerReader",
+            "target": "OrchestrAIDockerReader",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug OrchestrAIDockerReader"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:OrchestrAI}",
+            "name": "Release OrchestrAIDockerReader",
+            "target": "OrchestrAIDockerReader",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release OrchestrAIDockerReader"
         }
     ]
 }

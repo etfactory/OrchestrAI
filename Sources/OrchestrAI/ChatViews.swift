@@ -146,7 +146,7 @@ struct ChatComposer: View {
         Composer(
             text: $draft,
             attachment: $attachment,
-            plugins: model.activePlugins,
+            actions: model.quickActions.filter(model.display.shows),
             onRun: run,
             isWorking: model.activity != nil,
             canCancel: chatID != nil && model.activity?.chatID == chatID,
@@ -167,7 +167,7 @@ private struct Composer: View {
 
     @Binding var text: String
     @Binding var attachment: URL?
-    let plugins: [InstalledPlugin]
+    let actions: [QuickAction]
     let onRun: (InstalledPlugin) -> Void
     let isWorking: Bool
     /// 답을 기다리는 채팅에서만 중단할 수 있다.
@@ -197,15 +197,10 @@ private struct Composer: View {
                 .padding(.horizontal, Self.textInset)
                 .padding(.top, 6)
             HStack {
-                // 플러그인이 많으면 옆으로 밀어서 본다.
+                // 버튼이 많으면 옆으로 밀어서 본다.
                 ScrollView(.horizontal) {
                     HStack(spacing: 4) {
-                        Button("메일 정리", systemImage: "envelope") { onSend("오늘 온 메일 정리해줘", nil) }.disabled(isWorking)
-                        Button("파일", systemImage: "paperclip") { attachment = chooseFile(.item) ?? attachment }
-                            .help("문서를 읽고 요약하거나 질문에 답합니다. 파일을 여기에 끌어다 놓아도 됩니다")
-                        ForEach(plugins) { plugin in
-                            Button(plugin.manifest.name, systemImage: "puzzlepiece.extension") { onRun(plugin) }
-                        }
+                        ForEach(actions) { button($0) }
                     }
                     .foregroundStyle(Theme.accent)
                     .buttonStyle(HitAreaButtonStyle(horizontalPadding: 8))
@@ -225,6 +220,18 @@ private struct Composer: View {
         .background { InputBackdrop(color: .black.opacity(0.55), cornerRadius: 20) { isFocused = true } }
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.16)) }
         .onAppear { isFocused = true }
+    }
+
+    @ViewBuilder private func button(_ action: QuickAction) -> some View {
+        switch action {
+        case .mail:
+            Button(action.title, systemImage: action.systemImage) { onSend("오늘 온 메일 정리해줘", nil) }.disabled(isWorking)
+        case .file:
+            Button(action.title, systemImage: action.systemImage) { attachment = chooseFile(.item) ?? attachment }
+                .help("문서를 읽고 요약하거나 질문에 답합니다. 파일을 여기에 끌어다 놓아도 됩니다")
+        case .plugin(let plugin):
+            Button(action.title, systemImage: action.systemImage) { onRun(plugin) }
+        }
     }
 
     private func send() {

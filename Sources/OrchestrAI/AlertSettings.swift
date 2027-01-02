@@ -44,6 +44,9 @@ final class AlertSettings {
         .flatMap({ try? JSONDecoder().decode(HealthHistory.self, from: $0) }) ?? HealthHistory() {
         didSet { Self.defaults.set(try? JSONEncoder().encode(healthHistory), forKey: "healthHistory") }
     }
+    var watchesDocker = defaults.bool(forKey: "watchesDocker") {
+        didSet { Self.defaults.set(watchesDocker, forKey: "watchesDocker") }
+    }
     var makesReports = defaults.bool(forKey: "makesReports") {
         didSet { Self.defaults.set(makesReports, forKey: "makesReports") }
     }

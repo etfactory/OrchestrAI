@@ -18,7 +18,7 @@ public struct EventDraft: Codable, Equatable, Sendable {
 
     public var isValid: Bool { title.nonBlank != nil && (isAllDay ? end >= start : end > start) }
 
-    func isOver(at now: Date, calendar: Calendar) -> Bool {
+    public func isOver(at now: Date, calendar: Calendar) -> Bool {
         end.isOver(isAllDay: isAllDay, at: now, calendar: calendar)
     }
 

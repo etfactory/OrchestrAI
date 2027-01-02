@@ -3,7 +3,6 @@ import SwiftUI
 
 /// 정리할 폴더를 고르고, 제안을 보고 옮기는 화면.
 struct FilesView: View {
-    private static let maxWidth: CGFloat = 680
     let model: AppModel
     /// 결정한 카드는 화면을 다시 열 때까지 제자리에 둔다. 다음 카드가 포인터 밑으로 올라오지 않게 하기 위해서다.
     @State private var shownIDs: [UUID] = []
@@ -28,9 +27,7 @@ struct FilesView: View {
                     ForEach(moved) { FileCard(model: model, file: $0) }
                 }
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(24)
+            .pageLayout()
         }
         .onAppear {
             shownIDs = waitingIDs

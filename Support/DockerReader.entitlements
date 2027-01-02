@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Docker Desktop과 Colima의 연결 통로에만 연결할 수 있다. 인터넷, 파일, 캘린더, Mail은 쓸 수 없다. -->
+    <key>com.apple.security.app-sandbox</key><true/>
+    <key>com.apple.security.temporary-exception.sbpl</key>
+    <array>
+        <string>(allow network-outbound (regex #"^/Users/[^/]+/\.docker/run/docker\.sock$"))</string>
+        <string>(allow network-outbound (regex #"^/Users/[^/]+/\.colima/default/docker\.sock$"))</string>
+    </array>
+</dict>
+</plist>

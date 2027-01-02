@@ -29,26 +29,10 @@ struct Sidebar: View {
                 SidebarRow(target: .newChat(projectID: nil), selection: $selection) {
                     Label("새 채팅", systemImage: "square.and.pencil")
                 }
-                SidebarRow(target: .today, selection: $selection) {
-                    Label("오늘", systemImage: "sun.max")
-                }
-                SidebarRow(target: .inbox, selection: $selection) {
-                    CountLabel(title: "승인함", systemImage: "tray", count: model.waitingCount)
-                }
-                SidebarRow(target: .files, selection: $selection) {
-                    CountLabel(title: "파일 정리", systemImage: "folder.badge.gearshape", count: model.library.waitingFiles.count)
-                }
-                SidebarRow(target: .documents, selection: $selection) {
-                    Label("문서", systemImage: "doc.text.magnifyingglass")
-                }
-                SidebarRow(target: .watches, selection: $selection) {
-                    Label("페이지 지켜보기", systemImage: "eye")
-                }
-                SidebarRow(target: .reports, selection: $selection) {
-                    Label("작업 리포트", systemImage: "chart.bar.doc.horizontal")
-                }
-                SidebarRow(target: .plugins, selection: $selection) {
-                    Label("플러그인", systemImage: "puzzlepiece.extension")
+                ForEach(Feature.allCases.filter(model.display.shows)) { feature in
+                    SidebarRow(target: .feature(feature), selection: $selection) {
+                        CountLabel(title: feature.title, systemImage: feature.systemImage, count: waitingCount(feature))
+                    }
                 }
 
                 sectionTitle("프로젝트", isOpen: $showsProjects) {
@@ -65,6 +49,14 @@ struct Sidebar: View {
             .padding(10)
             .labelStyle(AlignedLabelStyle())
         }
+        // 채팅이 많아도 늘 보이도록 목록 밖에 둔다.
+        .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
+            IconButton(title: "설정", systemImage: "gearshape", font: .title3) { selection = .settings }
+                .accessibilityAddTraits(selection == .settings ? .isSelected : [])
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.sidebar)
+        }
         .sheet(isPresented: isPresented($namePrompt)) {
             switch namePrompt {
             case .rename(let project):
@@ -79,6 +71,15 @@ struct Sidebar: View {
             Button("삭제", role: .destructive) { delete(chat) }
         } message: { chat in
             Text("‘\(chat.title)’ 채팅은 되돌릴 수 없습니다.")
+        }
+    }
+
+    private func waitingCount(_ feature: Feature) -> Int {
+        switch feature {
+        case .inbox: model.waitingCount
+        case .files: model.library.waitingFiles.count
+        case .docker: model.library.unseenContainerAlerts.count
+        case .today, .documents, .watches, .reports, .plugins: 0
         }
     }
 

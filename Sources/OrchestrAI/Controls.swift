@@ -111,3 +111,13 @@ struct StorageWarning: View {
         }
     }
 }
+
+/// 메인 창에서 글과 카드가 차지하는 가장 넓은 폭.
+let pageWidth: CGFloat = 680
+
+extension View {
+    /// 메인 창의 한 페이지를 가운데에 배치한다.
+    func pageLayout(padding: CGFloat = 24) -> some View {
+        frame(maxWidth: pageWidth, alignment: .leading).frame(maxWidth: .infinity).padding(padding)
+    }
+}

@@ -7,13 +7,8 @@ struct MainView: View {
     enum Selection: Hashable {
         case newChat(projectID: UUID?)
         case chat(UUID)
-        case today
-        case inbox
-        case documents
-        case files
-        case watches
-        case reports
-        case plugins
+        case feature(Feature)
+        case settings
     }
 
     private static let sidebarWidth: CGFloat = 240
@@ -32,20 +27,10 @@ struct MainView: View {
                 Backdrop()
                 if case .chat(let id) = selection, let chat = model.library.chat(id) {
                     conversation(chat)
-                } else if selection == .today {
-                    TodayView(model: model)
-                } else if selection == .inbox {
-                    InboxView(model: model)
-                } else if selection == .documents {
-                    DocumentsView(model: model)
-                } else if selection == .files {
-                    FilesView(model: model)
-                } else if selection == .watches {
-                    WatchesView(model: model)
-                } else if selection == .reports {
-                    ReportsView(model: model)
-                } else if selection == .plugins {
-                    PluginsView(model: model)
+                } else if case .feature(let feature) = selection {
+                    page(feature)
+                } else if selection == .settings {
+                    SettingsView(model: model)
                 } else {
                     welcome
                 }
@@ -59,6 +44,19 @@ struct MainView: View {
         }
         .noticeAlert(model)
         .appStyle()
+    }
+
+    @ViewBuilder private func page(_ feature: Feature) -> some View {
+        switch feature {
+        case .today: TodayView(model: model)
+        case .inbox: InboxView(model: model)
+        case .files: FilesView(model: model)
+        case .documents: DocumentsView(model: model)
+        case .watches: WatchesView(model: model)
+        case .reports: ReportsView(model: model)
+        case .docker: DockerView(model: model)
+        case .plugins: PluginsView(model: model)
+        }
     }
 
     private var newChatProject: Project? {
@@ -84,7 +82,7 @@ struct MainView: View {
         HStack(spacing: 12) {
             Text(model.workStatus ?? "공장이 쉬고 있습니다").foregroundStyle(.secondary)
             if model.waitingCount > 0 {
-                Button("확인을 기다리는 상자 \(model.waitingCount)개") { model.selection = .inbox }
+                Button("확인을 기다리는 상자 \(model.waitingCount)개") { model.selection = .feature(.inbox) }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
             }
         }
@@ -93,7 +91,7 @@ struct MainView: View {
 
     private func conversation(_ chat: Chat) -> some View {
         VStack(spacing: 0) {
-            Transcript(model: model, chat: chat, maxWidth: 680)
+            Transcript(model: model, chat: chat, maxWidth: pageWidth)
             composer(chatID: chat.id).padding([.horizontal, .bottom], 20)
         }
         .id(chat.id)
@@ -103,7 +101,7 @@ struct MainView: View {
         ChatComposer(
             model: model, chatID: chatID, projectID: newChatProject?.id, draft: $draft, attachment: $attachment
         ) { model.selection = .chat($0) }
-            .frame(maxWidth: 680)
+            .frame(maxWidth: pageWidth)
     }
 }
 

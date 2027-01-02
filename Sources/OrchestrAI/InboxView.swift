@@ -3,7 +3,6 @@ import SwiftUI
 
 /// 사용자를 기다리는 모든 것. 추가할 일정과 처리할 메일이 모인다.
 struct InboxView: View {
-    private static let maxWidth: CGFloat = 680
     @Bindable var model: AppModel
     /// 메뉴 막대 창에는 메일만 들어갈 자리가 있다. 설정은 메인 창에 둔다.
     var isCompact = false
@@ -36,7 +35,7 @@ struct InboxView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 BriefingCard(model: model) {
-                    model.selection = .today
+                    model.selection = .feature(.today)
                     openMainWindow()
                 }
                 ForEach(model.activePlugins) { PluginCard(model: model, plugin: $0) }
@@ -51,9 +50,7 @@ struct InboxView: View {
                 watchSection(newWatchIDs).disabled(model.mailTask != nil)
                 if !rest.isEmpty { restSection }
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(isCompact ? 14 : 24)
+            .pageLayout(padding: isCompact ? 14 : 24)
         }
         .onAppear {
             shownIDs = []

@@ -37,6 +37,8 @@ struct MacHealthTests {
         let text = "내장: 공간이 얼마 남지 않았습니다. 지금 20GB 남았습니다."
         #expect(warnings([(0, 20, false), (60, 20, false), (1_440, 20, false)]) == ["0분 \(text)", "1440분 \(text)"])
         #expect(warnings([(0, 20, false), (10, 30, false), (20, 20, false)]) == ["0분 \(text)", "20분 \(text)"])
+        // 기준인 25GB 근처에서 오르내리는 동안에는 다시 알리지 않는다.
+        #expect(warnings([(0, 24, false), (10, 26, false), (20, 24, false)]).count == 1)
         #expect(warnings([(0, 16, false)], total: 100).isEmpty)
     }
 
@@ -47,6 +49,17 @@ struct MacHealthTests {
         #expect(warnings(minutes(0...30, true)).count == 1)
         // 잠들어 있던 시간은 세지 않는다.
         #expect(warnings([(0, 100, true), (300, 100, true)]).isEmpty)
+    }
+
+    @Test func doesNotRepeatTheMemoryWarningAfterTheModelWorks() {
+        let short = MacStatus(disks: [], isMemoryShort: true)
+        var history = HealthHistory()
+        let count = (0...60).reduce(0) { count, minute in
+            let result = history.observing(short, judgesMemory: !(20...25).contains(minute), now: start + Double(minute) * 60)
+            history = result.history
+            return count + result.warnings.count
+        }
+        #expect(count == 1)
     }
 
     @Test func survivesSaving() throws {

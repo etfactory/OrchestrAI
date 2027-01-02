@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 
 /// 플러그인을 추가하고 켜고 끄는 화면.
 struct PluginsView: View {
-    private static let maxWidth: CGFloat = 680
     let model: AppModel
     /// 연결할 사이트를 확인받는 중인 플러그인.
     @State private var candidate: PluginManifest?
@@ -52,9 +51,7 @@ struct PluginsView: View {
                     Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)
                 }
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(24)
+            .pageLayout()
         }
         .onAppear { (available, problems) = AppModel.availablePlugins() }
         .confirmationDialog(

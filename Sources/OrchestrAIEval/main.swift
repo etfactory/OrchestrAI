@@ -3,7 +3,7 @@ import OrchestrAICore
 import OrchestrAILLM
 
 // 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
-// "requests", "documents", "files", "watches", "reports", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
+// "requests", "documents", "files", "watches", "reports", "docker", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 // 실행한 날에 따라 결과가 달라지지 않도록 날짜를 고정한다.
@@ -119,6 +119,29 @@ if part == nil || part == "files" {
             return "\(text.contains("150만") ? "위약금 찾음" : "위약금 빠짐") | \(text)"
         }
     }
+}
+
+if part == nil || part == "docker" {
+    var passed = 0
+    for test in dockerCases {
+        let id = String(repeating: "a", count: 12)
+        // 앱과 같은 길로 문제를 찾게 한다.
+        func snapshot(_ state: String, _ log: String) throws -> DockerSnapshot {
+            let json = #"{"Id":"\#(id)","Name":"/web","State":{"Status":"\#(state)","ExitCode":\#(test.exitCode),"FinishedAt":"\#(state == "running" ? "0001-01-01T00:00:00Z" : "2027-01-02T09:00:00Z")"},"Config":{}}"#
+            return DockerSnapshot(containers: [try DockerReply.status(in: Data(json.utf8)).status], logs: [id: log])
+        }
+        let before = Date(timeIntervalSince1970: 1_798_800_000)
+        let first = DockerHistory().observing(try snapshot("running", ""), now: before).history
+        let found = first.observing(try snapshot(test.exitCode == 0 ? "running" : "exited", test.log), now: before + 86_400).alerts
+        await measure(test.log.split(separator: "\n").last.map(String.init) ?? "") { () -> String in
+            guard let alert = found.first else { return "문제를 찾지 못함" }
+            let verdict = "\(try await DockerJudge(model: engine).judge(alert))"
+            let isRight = test.expected.split(separator: "|").contains { verdict.contains($0) }
+            passed += isRight ? 1 : 0
+            return "\(isRight ? "맞음" : "틀림, 기대 \(test.expected)") | \(verdict)"
+        }
+    }
+    print("\nDocker: \(passed)/\(dockerCases.count)")
 }
 
 if part == nil || part == "reports" {

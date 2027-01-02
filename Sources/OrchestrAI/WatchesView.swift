@@ -4,7 +4,6 @@ import SwiftUI
 
 /// 지켜볼 페이지를 추가하고 관리하는 화면.
 struct WatchesView: View {
-    private static let maxWidth: CGFloat = 680
     let model: AppModel
     @State private var address = ""
     @State private var name = ""
@@ -23,9 +22,7 @@ struct WatchesView: View {
                 if model.library.watches.isEmpty { Text("지켜보는 페이지가 없습니다.").foregroundStyle(.secondary) }
                 ForEach(model.library.watches) { WatchRow(model: model, watch: $0) }
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(24)
+            .pageLayout()
         }
     }
 

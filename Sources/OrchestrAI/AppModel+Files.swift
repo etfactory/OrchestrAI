@@ -49,7 +49,7 @@ extension AppModel {
     }
 
     private func checkFiles(while mayContinue: @escaping @MainActor () -> Bool) {
-        guard hasTidyFolder, mailTask == nil, watchTask == nil, reportTask == nil, activity == nil else { return }
+        guard hasTidyFolder, activity == nil, backgroundTasks.allSatisfy({ $0 == fileTask }) else { return }
         // 폴더를 바꾸면서 멈춘 작업이 다 끝난 뒤에 시작한다.
         let previous = fileTask
         guard previous?.isCancelled ?? true else { return }

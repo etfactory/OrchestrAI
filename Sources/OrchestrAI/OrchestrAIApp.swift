@@ -20,9 +20,11 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.notifier.onOpen = { [weak self] id in
-            // 브리핑은 한 페이지로 보여 주므로 작은 창이 아니라 메인 창에서 연다.
-            guard id != AppModel.briefingID else {
-                self?.model.selection = .today
+            // 브리핑, Mac 상태, Docker 문제는 한 페이지로 보여 주므로 작은 창이 아니라 메인 창에서 연다.
+            let page: Feature? = [AppModel.briefingID, AppModel.healthID].contains(id)
+                ? .today : id.hasPrefix(AppModel.dockerID) ? .docker : nil
+            if let page {
+                self?.model.selection = .feature(page)
                 self?.showMainWindow()
                 return
             }
@@ -32,7 +34,7 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         model.notifier.start()
         let isLoginLaunch = LoginItem.launchedApp
         NSApp.mainMenu = MainMenu.make(
-            loginItem: loginItem.makeMenuItem(),
+            settings: menuItem("설정…", #selector(openSettings), key: ","), loginItem: loginItem.makeMenuItem(),
             fileItems: [
                 menuItem("백업 내보내기…", #selector(exportBackup)), menuItem("백업 가져오기…", #selector(importBackup)),
             ])
@@ -81,14 +83,19 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         window.makeKeyAndOrderFront(nil)
     }
 
-    private func menuItem(_ title: String, _ action: Selector) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+    private func menuItem(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
         return item
     }
 
     /// 메인 창에 다른 창이 붙어 있으면 백업 창을 띄울 수 없다.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { window?.attachedSheet == nil }
+
+    @objc private func openSettings() {
+        model.selection = .settings
+        showMainWindow()
+    }
 
     @objc private func exportBackup() {
         showMainWindow()

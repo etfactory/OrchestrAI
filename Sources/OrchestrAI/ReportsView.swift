@@ -4,7 +4,6 @@ import SwiftUI
 
 /// 저장소를 고르고 작업 리포트를 보는 화면.
 struct ReportsView: View {
-    private static let maxWidth: CGFloat = 680
     let model: AppModel
 
     private var canMake: Bool { !model.isModelBusy && !model.repositories.ids.isEmpty }
@@ -31,9 +30,7 @@ struct ReportsView: View {
                 if let problem = model.reportProblem { Text(problem).foregroundStyle(.secondary) }
                 ForEach(model.library.reports) { ReportCard(model: model, report: $0) }
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(24)
+            .pageLayout()
         }
     }
 

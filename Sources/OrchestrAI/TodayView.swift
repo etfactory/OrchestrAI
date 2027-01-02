@@ -3,7 +3,6 @@ import SwiftUI
 
 /// 아침에 볼 것을 한 페이지에 모은 화면.
 struct TodayView: View {
-    private static let maxWidth: CGFloat = 680
     let model: AppModel
 
     var body: some View {
@@ -18,9 +17,7 @@ struct TodayView: View {
                 HealthCard(model: model)
                 TodaySettings(model: model)
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(24)
+            .pageLayout()
         }
         .task(id: model.calendar.startOfDay(for: model.clock)) { await model.openToday() }
     }
@@ -47,7 +44,7 @@ struct TodayView: View {
                 model.waitingCount > 0 ? "확인을 기다리는 것 \(model.waitingCount)건" : "확인할 메일, 약속, 페이지 변화가 없습니다",
                 systemImage: "tray")
             Spacer()
-            if model.waitingCount > 0 { Button("승인함 열기") { model.selection = .inbox } }
+            if model.waitingCount > 0 { Button("승인함 열기") { model.selection = .feature(.inbox) } }
         }
         .card()
     }
@@ -95,7 +92,7 @@ private struct AgendaCard: View {
         Text(title).font(.headline)
         if events.isEmpty { Text("없습니다").foregroundStyle(.secondary) }
         ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-            EventRow(event: event, day: day, calendar: model.calendar, isPending: event.status == .pending)
+            EventRow(event: event, day: day, calendar: model.calendar, note: event.status == .pending ? EventRow.pendingNote : nil)
         }
     }
 }

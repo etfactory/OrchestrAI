@@ -3,19 +3,18 @@ import OrchestrAICore
 
 /// 디스크와 메모리를 살펴보고, 나빠지면 알린다. 파일이나 앱은 건드리지 않는다.
 extension AppModel {
-    private static let healthID = "health"
+    static let healthID = "health"
 
     func setHealthAlerts(_ isOn: Bool) async {
         alerts.watchesMac = isOn ? await mayNotify() : false
     }
 
     func checkHealth() async {
-        let status = MacStatus.current
+        let status = await MacStatus.read()
         if status != macStatus { macStatus = status }
         guard alerts.watchesMac else { return }
         // 모델을 쓰는 동안에는 OrchestrAI 때문에 메모리가 부족할 수 있다.
-        let judged = MacStatus(disks: status.disks, isMemoryShort: status.isMemoryShort && !isModelBusy)
-        let (history, warnings) = alerts.healthHistory.observing(judged, now: .now)
+        let (history, warnings) = alerts.healthHistory.observing(status, judgesMemory: !isModelBusy, now: .now)
         alerts.healthHistory = history
         if let announcement = Announcement(health: warnings) { await notify(announcement, id: Self.healthID) }
     }
@@ -26,7 +25,9 @@ extension MacStatus {
     private static let minDiskSize = 30_000_000_000
     private static let normalPressure: Int32 = 1
 
-    static var current: MacStatus {
+    /// 응답이 느린 디스크가 있어도 화면이 멈추지 않게 한다.
+    @concurrent
+    static func read() async -> MacStatus {
         let keys: Set<URLResourceKey> = [
             .volumeNameKey, .volumeIsLocalKey, .volumeIsReadOnlyKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
             .volumeAvailableCapacityForImportantUsageKey,

@@ -30,6 +30,7 @@ extension AppModel {
                 refreshDuePlugins()
                 refreshDueDocuments()
                 checkDueWatches()
+                checkDueDocker()
                 await remindPromises()
                 await checkHealth()
                 if isBriefingDue {
@@ -39,6 +40,7 @@ extension AppModel {
                 }
                 checkDueFiles()
                 judgeWatches()
+                judgeContainers()
                 makeDueReport()
                 do { try await Task.sleep(for: Self.tick) } catch { return }
             }

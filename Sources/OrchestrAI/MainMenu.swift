@@ -3,9 +3,10 @@ import AppKit
 /// 복사, 붙여넣기, 닫기, 종료 같은 기본 단축키는 메인 메뉴가 있어야 작동한다.
 @MainActor
 enum MainMenu {
-    static func make(loginItem: NSMenuItem, fileItems: [NSMenuItem]) -> NSMenu {
+    static func make(settings: NSMenuItem, loginItem: NSMenuItem, fileItems: [NSMenuItem]) -> NSMenu {
         let menu = NSMenu()
         add("OrchestrAI", to: menu, items: [
+            settings,
             loginItem,
             .separator(),
             NSMenuItem(title: "OrchestrAI 종료", action: #selector(NSApplication.terminate), keyEquivalent: "q")

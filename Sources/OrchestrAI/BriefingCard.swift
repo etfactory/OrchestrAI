@@ -61,13 +61,17 @@ struct BriefingCard: View {
         }
     }
 
+    /// 카드를 연 뒤에 정한 일정도 줄은 남기되, 확정된 것처럼 보이지 않게 한다.
+    private func note(for event: EventProposal) -> String? {
+        guard event.status == .pending, !event.draft.isOver(at: model.clock, calendar: model.calendar) else { return nil }
+        guard let current = currentEvents.first(where: { $0.draft == event.draft }) else { return "처리함" }
+        return current.status == .pending ? EventRow.pendingNote : nil
+    }
+
     @ViewBuilder private var agenda: some View {
         if events.isEmpty { Text("오늘 남은 일정이 없습니다").foregroundStyle(.secondary) }
         ForEach(Array(events.prefix(Self.maxEvents).enumerated()), id: \.offset) { _, event in
-            EventRow(
-                event: event, day: model.clock, calendar: model.calendar,
-                isPending: event.status == .pending && currentEvents.contains(event))
-                .lineLimit(1)
+            EventRow(event: event, day: model.clock, calendar: model.calendar, note: note(for: event)).lineLimit(1)
         }
         if events.count > Self.maxEvents {
             Text("그 밖에 \(events.count - Self.maxEvents)건").font(.caption).foregroundStyle(.secondary)
@@ -83,14 +87,15 @@ struct EventRow: View {
     let event: EventProposal
     let day: Date
     let calendar: Calendar
-    let isPending: Bool
+    let note: String?
+    static let pendingNote = "미확인"
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(event.draft.timeText(on: day, calendar: calendar))
                 .foregroundStyle(.secondary).frame(width: rowLabelWidth, alignment: .leading)
             Text(event.draft.title)
-            if isPending { Text("미확인").font(.caption).foregroundStyle(Theme.accent) }
+            if let note { Text(note).font(.caption).foregroundStyle(Theme.accent) }
             if let location = event.draft.location?.nonBlank {
                 Text(location).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }

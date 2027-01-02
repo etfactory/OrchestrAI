@@ -3,7 +3,6 @@ import SwiftUI
 
 /// 읽을 폴더를 고르고, 무엇을 읽었는지 보는 화면.
 struct DocumentsView: View {
-    private static let maxWidth: CGFloat = 680
     let model: AppModel
 
     var body: some View {
@@ -24,9 +23,7 @@ struct DocumentsView: View {
                 if model.documentFolders.ids.isEmpty { Text("추가한 폴더가 없습니다.").foregroundStyle(.secondary) }
                 ForEach(model.documentFolders.ids, id: \.self) { DocumentFolderCard(model: model, id: $0) }
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(24)
+            .pageLayout()
         }
     }
 

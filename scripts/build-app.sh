@@ -6,9 +6,10 @@ cd "$(dirname "$0")/.."
 swift build -c release --product OrchestrAI
 swift build -c release --product OrchestrAIMailReader
 swift build -c release --product OrchestrAIPluginReader
+swift build -c release --product OrchestrAIDockerReader
 products="$(swift build -c release --show-bin-path)"
 app="dist/OrchestrAI.app"
-helpers=(MailReader PluginReader)
+helpers=(MailReader PluginReader DockerReader)
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

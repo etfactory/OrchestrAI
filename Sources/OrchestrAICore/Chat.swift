@@ -114,15 +114,18 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
     public let watches: [PageWatch]
     /// 커밋 기록으로 만든 작업 리포트. 새것이 앞에 온다.
     public let reports: [WorkReport]
+    /// 컨테이너에서 찾은 문제. 새것이 앞에 온다.
+    public let containerAlerts: [ContainerAlert]
 
     public init(projects: [Project] = [], chats: [Chat] = []) {
-        self.init(projects: projects, chats: chats, inbox: [], promises: [], sentLog: [], senderDecisions: [], plugins: [], files: [], watches: [], reports: [])
+        self.init(projects: projects, chats: chats, inbox: [], promises: [], sentLog: [], senderDecisions: [], plugins: [], files: [], watches: [], reports: [],
+            containerAlerts: [])
     }
 
     private init(
         projects: [Project], chats: [Chat], inbox: [InboxItem], promises: [Promise], sentLog: [SentRecord],
         senderDecisions: [SenderDecision], plugins: [InstalledPlugin], files: [FileProposal],
-        watches: [PageWatch], reports: [WorkReport]
+        watches: [PageWatch], reports: [WorkReport], containerAlerts: [ContainerAlert]
     ) {
         self.projects = projects
         self.chats = chats
@@ -134,6 +137,7 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
         self.files = files
         self.watches = watches
         self.reports = reports
+        self.containerAlerts = containerAlerts
     }
 
     public init(from decoder: any Decoder) throws {
@@ -149,20 +153,21 @@ public struct ChatLibrary: Codable, Equatable, Sendable {
         files = try container.decodeIfPresent([FileProposal].self, forKey: .files) ?? []
         watches = try container.decodeIfPresent([PageWatch].self, forKey: .watches) ?? []
         reports = try container.decodeIfPresent([WorkReport].self, forKey: .reports) ?? []
+        containerAlerts = try container.decodeIfPresent([ContainerAlert].self, forKey: .containerAlerts) ?? []
     }
 
     func with(
         projects: [Project]? = nil, chats: [Chat]? = nil, inbox: [InboxItem]? = nil, promises: [Promise]? = nil,
         sentLog: [SentRecord]? = nil, senderDecisions: [SenderDecision]? = nil,
         plugins: [InstalledPlugin]? = nil, files: [FileProposal]? = nil, watches: [PageWatch]? = nil,
-        reports: [WorkReport]? = nil
+        reports: [WorkReport]? = nil, containerAlerts: [ContainerAlert]? = nil
     ) -> ChatLibrary {
         ChatLibrary(
             projects: projects ?? self.projects, chats: chats ?? self.chats, inbox: inbox ?? self.inbox,
             promises: promises ?? self.promises, sentLog: sentLog ?? self.sentLog,
             senderDecisions: senderDecisions ?? self.senderDecisions, plugins: plugins ?? self.plugins,
             files: files ?? self.files, watches: watches ?? self.watches,
-            reports: reports ?? self.reports)
+            reports: reports ?? self.reports, containerAlerts: containerAlerts ?? self.containerAlerts)
     }
 
     public func chat(_ id: UUID) -> Chat? { chats.first { $0.id == id } }
