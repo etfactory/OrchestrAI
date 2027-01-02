@@ -44,6 +44,9 @@ struct Sidebar: View {
                 SidebarRow(target: .watches, selection: $selection) {
                     Label("페이지 지켜보기", systemImage: "eye")
                 }
+                SidebarRow(target: .reports, selection: $selection) {
+                    Label("작업 리포트", systemImage: "chart.bar.doc.horizontal")
+                }
                 SidebarRow(target: .plugins, selection: $selection) {
                     Label("플러그인", systemImage: "puzzlepiece.extension")
                 }

@@ -3,7 +3,7 @@ import OrchestrAICore
 import OrchestrAILLM
 
 // 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
-// "requests", "documents", "files", "watches", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
+// "requests", "documents", "files", "watches", "reports", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 // 실행한 날에 따라 결과가 달라지지 않도록 날짜를 고정한다.
@@ -117,6 +117,17 @@ if part == nil || part == "files" {
             } onText: { _ in await first.show() }
             guard case .documents(let text, _) = answer else { return "답 없음" }
             return "\(text.contains("150만") ? "위약금 찾음" : "위약금 빠짐") | \(text)"
+        }
+    }
+}
+
+if part == nil || part == "reports" {
+    for test in reportCases {
+        let commits = test.subjects.map { Commit(date: now, subject: $0, files: 1, added: 1, removed: 0) }
+        await measure("\(test.name): 커밋 \(commits.count)개") { () -> String in
+            let text = try await WorkReporter(model: engine).summarize(RepositoryWork(name: test.name, commits: commits)).summary ?? ""
+            let isRight = test.expected.allSatisfy { $0.split(separator: "|").contains { text.contains($0) } }
+            return "\(isRight ? "맞음" : "틀림, 기대 \(test.expected)")\n\(text)"
         }
     }
 }

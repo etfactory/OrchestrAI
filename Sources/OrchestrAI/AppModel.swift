@@ -57,7 +57,7 @@ final class AppModel {
     var watchStatus: String?
     var checkingWatches: Set<UUID> = []
     /// 모델은 한 번에 한 가지 일만 한다.
-    var isModelBusy: Bool { activity != nil || mailTask != nil || fileTask != nil || watchTask != nil }
+    var isModelBusy: Bool { activity != nil || mailTask != nil || fileTask != nil || watchTask != nil || reportTask != nil }
     /// 1분에 한 번 움직인다.
     var clock = Date.now
     var isAutomatic = UserDefaults.standard.bool(forKey: AppModel.automaticKey) {
@@ -70,7 +70,7 @@ final class AppModel {
     /// 지금 하고 있는 일. 쉬고 있으면 nil.
     var workStatus: String? { libraryWork ?? documentStatus }
     /// 끝나면 `library`를 바꾸는 일. 문서는 따로 저장하므로 여기에 들지 않는다.
-    var libraryWork: String? { activity?.status ?? mailStatus ?? fileStatus ?? watchStatus ?? pageStatus }
+    var libraryWork: String? { activity?.status ?? mailStatus ?? fileStatus ?? watchStatus ?? reportStatus ?? pageStatus }
     private var pageStatus: String? {
         if !refreshingPlugins.isEmpty { return "플러그인 읽는 중…" }
         return checkingWatches.isEmpty ? nil : "페이지 확인하는 중…"
@@ -92,6 +92,11 @@ final class AppModel {
     var documentStatus: String?
     var documentProblems: [String: String] = [:]
     var lastDocumentCheck: Date?
+    let repositories = ChosenFolders(key: "repositories")
+    var reportProblem: String?
+    /// 작업 리포트를 쓰는 작업. 이것도 `activity`에 양보한다.
+    var reportTask: Task<Void, Never>?
+    var reportStatus: String?
     /// 오늘과 내일의 캘린더 일정. 읽을 권한이 없으면 nil.
     var calendarEvents: [EventDraft]?
     var outside = OutsideReport()
@@ -182,7 +187,7 @@ final class AppModel {
     /// 모델을 쓰는 요청 하나를 시작한다. 진행 중이던 자동 작업은 멈춘 뒤에 시작한다.
     func run(_ initial: Activity, _ work: @escaping @MainActor () async -> Void) {
         activity = initial
-        let paused = [mailTask, fileTask, watchTask].compactMap(\.self)
+        let paused = [mailTask, fileTask, watchTask, reportTask].compactMap(\.self)
         paused.forEach { $0.cancel() }
         // 방금 취소한 요청이 모델에서 완전히 빠진 뒤에 시작한다.
         let previous = task

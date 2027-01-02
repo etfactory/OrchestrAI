@@ -37,6 +37,13 @@ final class AlertSettings {
     var newsSources = (defaults.stringArray(forKey: "newsSources") ?? []).compactMap(NewsSource.init) {
         didSet { Self.defaults.set(newsSources.map(\.rawValue), forKey: "newsSources") }
     }
+    var makesReports = defaults.bool(forKey: "makesReports") {
+        didSet { Self.defaults.set(makesReports, forKey: "makesReports") }
+    }
+    /// 마지막으로 저절로 리포트를 만든 때.
+    var lastReport = defaults.object(forKey: "lastReport") as? Date {
+        didSet { Self.defaults.set(lastReport, forKey: "lastReport") }
+    }
     var lastBriefing = defaults.object(forKey: "lastBriefing") as? Date {
         didSet { Self.defaults.set(lastBriefing, forKey: "lastBriefing") }
     }

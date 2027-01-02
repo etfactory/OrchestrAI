@@ -50,7 +50,7 @@ extension AppModel {
         if isAutomatic, AutomationRule.allowsMorningWork(.now) {
             // 모델이 다른 일을 하는 중이면 메일을 정리할 수 없으므로 먼저 멈춘다.
             // 기다리는 동안 새로 시작한 일도 멈춘다.
-            while let task = fileTask ?? watchTask {
+            while let task = fileTask ?? watchTask ?? reportTask {
                 task.cancel()
                 await task.value
             }

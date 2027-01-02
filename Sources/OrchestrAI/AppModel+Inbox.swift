@@ -38,6 +38,7 @@ extension AppModel {
                 }
                 checkDueFiles()
                 judgeWatches()
+                makeDueReport()
                 do { try await Task.sleep(for: Self.tick) } catch { return }
             }
         }

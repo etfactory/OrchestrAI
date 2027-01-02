@@ -39,7 +39,7 @@ struct BackupSheet: View {
 
     @ViewBuilder private var exportForm: some View {
         Text("백업 내보내기").font(.headline)
-        Text("채팅, 승인함, 약속, 플러그인, 지켜보는 페이지를 암호로 잠근 파일 하나에 담습니다. 플러그인이 저장한 사진과 알림 설정은 들어가지 않습니다.")
+        Text("채팅, 승인함, 약속, 플러그인, 지켜보는 페이지, 작업 리포트를 암호로 잠근 파일 하나에 담습니다. 플러그인이 저장한 사진과 알림 설정은 들어가지 않습니다.")
             .foregroundStyle(.secondary)
         Text("암호를 잊으면 이 백업을 열 방법이 없습니다.").bold()
         SheetField(title: "암호 (8자 이상)", text: $password, isSecret: true, startsFocused: true, onSubmit: export)
@@ -93,7 +93,7 @@ struct BackupSheet: View {
     }
 
     private func summary(_ library: ChatLibrary) -> String {
-        "채팅 \(library.chats.count)개, 승인함 \(library.inbox.count)개, 약속 \(library.promises.count)개, 플러그인 \(library.plugins.count)개, 지켜보는 페이지 \(library.watches.count)개"
+        "채팅 \(library.chats.count)개, 승인함 \(library.inbox.count)개, 약속 \(library.promises.count)개, 플러그인 \(library.plugins.count)개, 지켜보는 페이지 \(library.watches.count)개, 작업 리포트 \(library.reports.count)개"
     }
 
     private func export() {
