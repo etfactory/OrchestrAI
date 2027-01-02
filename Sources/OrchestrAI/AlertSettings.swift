@@ -37,6 +37,13 @@ final class AlertSettings {
     var newsSources = (defaults.stringArray(forKey: "newsSources") ?? []).compactMap(NewsSource.init) {
         didSet { Self.defaults.set(newsSources.map(\.rawValue), forKey: "newsSources") }
     }
+    var watchesMac = defaults.bool(forKey: "watchesMac") {
+        didSet { Self.defaults.set(watchesMac, forKey: "watchesMac") }
+    }
+    var healthHistory = defaults.data(forKey: "healthHistory")
+        .flatMap({ try? JSONDecoder().decode(HealthHistory.self, from: $0) }) ?? HealthHistory() {
+        didSet { Self.defaults.set(try? JSONEncoder().encode(healthHistory), forKey: "healthHistory") }
+    }
     var makesReports = defaults.bool(forKey: "makesReports") {
         didSet { Self.defaults.set(makesReports, forKey: "makesReports") }
     }

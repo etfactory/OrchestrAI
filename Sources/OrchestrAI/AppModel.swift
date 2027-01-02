@@ -92,6 +92,8 @@ final class AppModel {
     var documentStatus: String?
     var documentProblems: [String: String] = [:]
     var lastDocumentCheck: Date?
+    /// 1분마다 살펴본 디스크와 메모리.
+    var macStatus: MacStatus?
     let repositories = ChosenFolders(key: "repositories")
     var reportProblem: String?
     /// 작업 리포트를 쓰는 작업. 이것도 `activity`에 양보한다.

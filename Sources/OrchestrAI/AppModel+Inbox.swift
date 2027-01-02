@@ -31,6 +31,7 @@ extension AppModel {
                 refreshDueDocuments()
                 checkDueWatches()
                 await remindPromises()
+                await checkHealth()
                 if isBriefingDue {
                     await showBriefing()
                 } else if isAutomatic, AutomationRule.isDue(lastCheck: lastMailCheck, now: .now), MacConditions.now.allowWork {

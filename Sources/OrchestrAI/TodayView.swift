@@ -15,6 +15,7 @@ struct TodayView: View {
                 AgendaCard(model: model)
                 waitingCard
                 if !model.outside.headlines.isEmpty { HeadlineCard(headlines: model.outside.headlines) }
+                HealthCard(model: model)
                 TodaySettings(model: model)
             }
             .frame(maxWidth: Self.maxWidth, alignment: .leading)
