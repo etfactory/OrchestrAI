@@ -54,6 +54,8 @@ extension Date {
 public enum AgentIntent: Equatable, Sendable {
     case addEvent(EventDraft)
     case summarizeMail
+    /// 비슷한 말까지 포함한 찾을 낱말.
+    case searchDocuments([String])
     case reply(String)
 }
 

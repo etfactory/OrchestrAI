@@ -4,12 +4,14 @@ import Foundation
 enum ParsedIntent: Equatable {
     case addEvent(EventDraft)
     case summarizeMail
+    case searchDocuments([String])
     case reply
 }
 
 struct IntentParser: Sendable {
     private struct Payload: Decodable {
         let action: String
+        let words: [String]?
     }
 
     private let events: EventParser
@@ -25,6 +27,8 @@ struct IntentParser: Sendable {
             return .addEvent(try events.draft(from: JSONExtractor.decode(EventPayload.self, from: output)))
         case "summarize_mail":
             return .summarizeMail
+        case "search_documents":
+            return .searchDocuments(payload.words ?? [])
         case "reply":
             return .reply
         default:

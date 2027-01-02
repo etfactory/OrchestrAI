@@ -27,6 +27,7 @@ extension AppModel {
             while !Task.isCancelled {
                 clock = .now
                 refreshDuePlugins()
+                refreshDueDocuments()
                 await remindPromises()
                 if isBriefingDue {
                     await showBriefing()

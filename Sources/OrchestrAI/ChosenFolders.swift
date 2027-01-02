@@ -14,18 +14,22 @@ enum CaptureFolderError: LocalizedError {
     }
 }
 
-/// 플러그인마다 사용자가 고른 사진 폴더. 앱은 이 폴더에만 쓸 수 있고, 다시 실행해도 기억한다.
+/// 사용자가 고른 폴더. 다시 실행해도 기억한다. 플러그인의 사진 폴더와 문서 폴더를 이름을 달리해 따로 기억한다.
 @MainActor
 @Observable
-final class CaptureFolders {
-    private static let key = "captureFolders"
-    private var bookmarks = UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:] {
-        didSet { UserDefaults.standard.set(bookmarks, forKey: Self.key) }
+final class ChosenFolders {
+    private let key: String
+    private var bookmarks: [String: Data] {
+        didSet { UserDefaults.standard.set(bookmarks, forKey: key) }
     }
-    /// 플러그인 id별 폴더 위치.
+    /// 지금 열 수 있는 폴더의 위치.
     private(set) var paths: [String: String] = [:]
+    /// 열 수 없는 폴더까지 포함한 번호.
+    var ids: [String] { bookmarks.keys.sorted() }
 
-    init() {
+    init(key: String) {
+        self.key = key
+        bookmarks = UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:]
         paths = Dictionary(uniqueKeysWithValues: bookmarks.keys.compactMap { id in
             (try? resolve(id)).map { (id, $0.path) }
         })
@@ -44,11 +48,11 @@ final class CaptureFolders {
         paths = paths.filter { $0.key != id }
     }
 
-    func use(_ id: String, _ work: @Sendable (URL) async throws -> Void) async throws {
+    func use<Value: Sendable>(_ id: String, _ work: @Sendable (URL) async throws -> Value) async throws -> Value {
         let folder = try resolve(id)
         guard folder.startAccessingSecurityScopedResource() else { throw CaptureFolderError.unavailable }
         defer { folder.stopAccessingSecurityScopedResource() }
-        try await work(folder)
+        return try await work(folder)
     }
 
     private func resolve(_ id: String) throws -> URL {

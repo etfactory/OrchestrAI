@@ -3,7 +3,7 @@ import OrchestrAICore
 import OrchestrAILLM
 
 // 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
-// "requests", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
+// "requests", "documents", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 // 실행한 날에 따라 결과가 달라지지 않도록 날짜를 고정한다.
@@ -60,9 +60,41 @@ for request in requests where part == nil || part == "requests" {
         case .addEvent(let draft):
             return eventText(draft)
         case .summarizeMail: return "메일 정리"
+        case .searchDocuments(let words): return "문서 찾기 | \(words.joined(separator: ", "))"
         case .reply(let text): return "답변 | \(text)"
         }
     }
+}
+
+if part == nil || part == "documents" {
+    let root = FileManager.default.temporaryDirectory.appending(path: "orchestrai-eval-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    for (path, text) in documentTexts {
+        let file = root.appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+    }
+    let index = DocumentIndex(documents: try await DocumentScanner.scan(root, folder: "a", known: DocumentIndex()))
+    var passed = 0
+    for test in documentCases {
+        await measure(test.question) { () -> String in
+            switch try await assistant.interpret(test.question, now: now) {
+            case .searchDocuments(let words):
+                let found = index.search(words, limit: DocumentAnswerer.maxExcerpts)
+                let answer = try await DocumentAnswerer(model: engine).answer(test.question, from: found) { _ in }
+                guard case .documents(let text, _) = answer else { return "답 없음" }
+                let isRight = test.file != nil && found.first?.source.path == test.file && text.contains(test.expected)
+                passed += isRight ? 1 : 0
+                return "\(isRight ? "맞음" : "틀림") | \(words.joined(separator: ", ")) | \(found.first?.source.path ?? "-") | \(text)"
+            case .reply(let text):
+                let isRight = test.file == nil && (test.expected.isEmpty || text.contains(test.expected))
+                passed += isRight ? 1 : 0
+                return "\(isRight ? "맞음" : "틀림") | 일반 답변 | \(text.prefix(80))"
+            case .addEvent, .summarizeMail: return "틀림 | 다른 일로 이해함"
+            }
+        }
+    }
+    print("\n문서 질문: \(passed)/\(documentCases.count)")
 }
 
 let cases = mailCases(receivedAt: now)

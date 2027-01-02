@@ -103,7 +103,7 @@ struct StorageWarning: View {
                 Spacer()
                 if canRestore { Button("백업 가져오기…", action: model.startRestore) }
                 Button("다시 열기", action: model.openLibrary)
-                    .disabled(model.workStatus != nil)
+                    .disabled(model.libraryWork != nil)
                     .help("저장된 대화를 다시 엽니다. 그사이에 한 일은 사라집니다")
             }
             .padding(12)

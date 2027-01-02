@@ -11,6 +11,8 @@ public struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
         case text(String)
         case event(EventDraft, EventStatus)
         case digest([MailDigestItem], totalCount: Int)
+        /// 사용자의 문서를 보고 쓴 답. 문서의 글이 이후 프롬프트에 들어가지 않도록 `text`와 구분한다.
+        case documents(String, sources: [DocumentSource])
         case failure(String)
     }
 

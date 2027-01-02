@@ -52,11 +52,26 @@ final class AppModel {
     var skippedSentCount = 0
     let notifier = Notifier()
     /// 지금 하고 있는 일. 쉬고 있으면 nil.
-    var workStatus: String? { activity?.status ?? mailStatus ?? (refreshingPlugins.isEmpty ? nil : "플러그인 읽는 중…") }
+    var workStatus: String? { libraryWork ?? documentStatus }
+    /// 끝나면 `library`를 바꾸는 일. 문서는 따로 저장하므로 여기에 들지 않는다.
+    var libraryWork: String? { activity?.status ?? mailStatus ?? (refreshingPlugins.isEmpty ? nil : "플러그인 읽는 중…") }
     var refreshingPlugins: Set<String> = []
     /// 마지막에 줄을 선 플러그인 읽기.
     var pluginQueue: Task<Void, Never>?
-    let captureFolders = CaptureFolders()
+    let captureFolders = ChosenFolders(key: "captureFolders")
+    let documentFolders = ChosenFolders(key: "documentFolders")
+    /// 문서 폴더에서 읽은 글.
+    var documents = DocumentIndex()
+    var isDocumentsLoaded = false
+    /// `documents`가 저장된 파일과 다르면 true.
+    var hasUnsavedDocuments = false
+    var unreadFolders: Set<String> = []
+    /// 지금 읽는 폴더. 폴더를 빼면 멈춘다.
+    var folderReading: (id: String, task: Task<[IndexedDocument], any Error>)?
+    var documentTask: Task<Void, Never>?
+    var documentStatus: String?
+    var documentProblems: [String: String] = [:]
+    var lastDocumentCheck: Date?
     /// 메일 번호별 답장 초안.
     var replies: [String: ReplyDraft] = [:]
     private static let automaticKey = "summarizesMailAutomatically"
@@ -72,6 +87,7 @@ final class AppModel {
 
     init() {
         openLibrary()
+        workOnDocuments()
     }
 
     /// 저장된 대화를 연다. 열지 못하면 이유를 남겨, 저장되지 않는 동안 화면에 계속 보이게 한다.
@@ -98,7 +114,7 @@ final class AppModel {
     /// 모든 기록을 백업의 내용으로 바꾼다. 저장하지 못하면 지금 기록을 그대로 둔다.
     func restore(_ restored: ChatLibrary) throws {
         // 하던 일이 끝나면서 되살린 기록에 예전 결과를 섞지 않게 한다.
-        guard workStatus == nil, savingEvents.isEmpty else { throw BackupError.busy }
+        guard libraryWork == nil, savingEvents.isEmpty else { throw BackupError.busy }
         let target = try store ?? ChatStore(file: Self.libraryFile, key: LibraryKey.load(mayCreate: true))
         try target.replaceKeepingCopy(with: restored)
         store = target
@@ -227,6 +243,9 @@ final class AppModel {
         case .summarizeMail:
             try Task.checkCancellation()
             return try await digestMail(chatID: file(chatID, as: .mail))
+        case .searchDocuments(let words):
+            try Task.checkCancellation()
+            return try await answerFromDocuments(text, words: words, chatID: chatID)
         }
     }
 
@@ -261,7 +280,7 @@ final class AppModel {
         return .digest(items, totalCount: batch.totalCount)
     }
 
-    private func show(_ content: ChatMessage.Content, status: String, chatID: UUID) {
+    func show(_ content: ChatMessage.Content, status: String, chatID: UUID) {
         guard !Task.isCancelled else { return }
         let partial = ChatMessage(id: activity?.partial?.id ?? UUID(), role: .assistant, content: content)
         activity = Activity(chatID: chatID, status: status, partial: partial)

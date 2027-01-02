@@ -23,6 +23,7 @@ public struct Assistant: Sendable {
         switch try IntentParser(calendar: calendar).parse(output) {
         case .addEvent(let draft): return .addEvent(draft)
         case .summarizeMail: return .summarizeMail
+        case .searchDocuments(let words): return .searchDocuments(words.isEmpty ? [request] : words)
         case .reply: return .reply(try await reply(to: prompt, onReply: onReply))
         }
     }

@@ -96,6 +96,8 @@ private struct MessageRow: View {
         case .digest(let items, let totalCount):
             DigestCard(
                 model: model, chatID: chatID, messageID: message.id, items: items, totalCount: totalCount, isLive: isLive)
+        case .documents(let text, let sources):
+            DocumentAnswerView(model: model, text: text, sources: sources)
         case .failure(let text):
             Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.red).textSelection(.enabled)
         }

@@ -7,6 +7,7 @@ struct MainView: View {
         case newChat(projectID: UUID?)
         case chat(UUID)
         case inbox
+        case documents
         case plugins
     }
 
@@ -28,6 +29,8 @@ struct MainView: View {
                     conversation(chat)
                 } else if selection == .inbox {
                     InboxView(model: model)
+                } else if selection == .documents {
+                    DocumentsView(model: model)
                 } else if selection == .plugins {
                     PluginsView(model: model)
                 } else {
