@@ -98,6 +98,8 @@ private struct MessageRow: View {
                 model: model, chatID: chatID, messageID: message.id, items: items, totalCount: totalCount, isLive: isLive)
         case .documents(let text, let sources):
             DocumentAnswerView(model: model, text: text, sources: sources)
+        case .memo(let memo):
+            MemoCard(model: model, chatID: chatID, messageID: message.id, memo: memo, isLive: isLive)
         case .failure(let text):
             Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.red).textSelection(.enabled)
         }
@@ -163,7 +165,8 @@ private struct Composer: View {
     /// 보내기 버튼 오른쪽에도 같은 여백이 보이게 한다.
     private static let sendInset: CGFloat = 5
 
-    private static let attachmentRequest = "이 문서를 요약해줘"
+    private static let documentRequest = "이 문서를 요약해줘"
+    private static let audioRequest = "이 음성 메모를 정리해줘"
 
     @Binding var text: String
     @Binding var attachment: URL?
@@ -228,7 +231,7 @@ private struct Composer: View {
             Button(action.title, systemImage: action.systemImage) { onSend("오늘 온 메일 정리해줘", nil) }.disabled(isWorking)
         case .file:
             Button(action.title, systemImage: action.systemImage) { attachment = chooseFile(.item) ?? attachment }
-                .help("문서를 읽고 요약하거나 질문에 답합니다. 파일을 여기에 끌어다 놓아도 됩니다")
+                .help("문서나 음성 메모를 정리하거나 질문에 답합니다. 파일을 여기에 끌어다 놓아도 됩니다")
         case .plugin(let plugin):
             Button(action.title, systemImage: action.systemImage) { onRun(plugin) }
         }
@@ -236,7 +239,8 @@ private struct Composer: View {
 
     private func send() {
         guard canSend else { return }
-        onSend(text.nonBlank ?? Self.attachmentRequest, attachment)
+        let isAudio = attachment.map(AudioTranscriber.isAudio) ?? false
+        onSend(text.nonBlank ?? (isAudio ? Self.audioRequest : Self.documentRequest), attachment)
         text = ""
         attachment = nil
     }

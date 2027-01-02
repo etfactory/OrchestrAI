@@ -136,11 +136,29 @@ extension AppModel {
     // MARK: 채팅에 놓은 파일
 
     func answerAboutAttachment(_ file: URL, request: String, chatID: UUID) async throws -> ChatMessage.Content {
-        setStatus("문서를 읽는 중…", chatID: chatID)
+        let isAudio = AudioTranscriber.isAudio(file)
+        setStatus(isAudio ? "음성을 받아쓰는 중…" : "문서를 읽는 중…", chatID: chatID)
         let isScoped = file.startAccessingSecurityScopedResource()
         defer { if isScoped { file.stopAccessingSecurityScopedResource() } }
-        let text = try await AttachmentReader.text(of: file)
+        let text = if isAudio {
+            try await AudioTranscriber.text(of: file) { done in
+                await self.setStatus("음성을 받아쓰는 중… \(Int(done * 100))%", chatID: chatID)
+            }
+        } else {
+            try await AttachmentReader.text(of: file)
+        }
         try Task.checkCancellation()
+        if isAudio, MemoOrganizer.handles(request) {
+            let recordedAt = (try? file.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .now
+            // 받아쓰기는 오래 걸리므로, 정리하다 멈춰도 받아쓴 글은 채팅에 남긴다.
+            let name = file.lastPathComponent
+            show(.memo(VoiceMemo(name: name, transcript: text, isPartial: true)), status: "음성 메모를 정리하는 중…", chatID: chatID)
+            return .memo(try await MemoOrganizer(model: engine, calendar: calendar).organize(
+                text, name: name, recordedAt: recordedAt
+            ) { part, count in
+                await self.setStatus("음성 메모를 정리하는 중… \(part)/\(count)", chatID: chatID)
+            })
+        }
         return try await AttachmentReader(model: engine).answer(request, text: text, name: file.lastPathComponent) { status in
             await self.setStatus(status, chatID: chatID)
         } onText: { content in

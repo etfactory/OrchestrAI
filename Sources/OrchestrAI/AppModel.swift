@@ -126,6 +126,11 @@ final class AppModel {
     let engine = GemmaEngine()
     let calendar = Calendar(identifier: .gregorian)
     let calendarService = CalendarService()
+    let reminderService = ReminderService()
+    /// 오늘까지가 기한인 미리 알림. 권한이 없으면 nil.
+    var reminders: [ReminderDraft]?
+    var addingReminders: Set<String> = []
+    var polish = PolishDraft()
     let mailService = MailService()
 
     init() {
@@ -223,6 +228,7 @@ final class AppModel {
             reply.stop()
             return reply
         }
+        polish.stop()
         activity = nil
     }
 

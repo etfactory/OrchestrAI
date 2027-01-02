@@ -20,10 +20,13 @@ public struct Promise: Codable, Equatable, Identifiable, Sendable {
     public let status: Status
     let isReminded: Bool
     let settledAt: Date?
+    /// 미리 알림에 추가했는지. 이 기능이 생기기 전에 저장한 약속에는 없다.
+    private let wasAddedToReminders: Bool?
+    public var isInReminders: Bool { wasAddedToReminders ?? false }
 
     init(
         id: String, title: String, due: Date?, isAllDay: Bool, recipient: String, subject: String, sentAt: Date,
-        status: Status = .open, isReminded: Bool = false, settledAt: Date? = nil
+        status: Status = .open, isReminded: Bool = false, settledAt: Date? = nil, isInReminders: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -35,6 +38,7 @@ public struct Promise: Codable, Equatable, Identifiable, Sendable {
         self.status = status
         self.isReminded = isReminded
         self.settledAt = settledAt
+        wasAddedToReminders = isInReminders
     }
 
     public func isOverdue(at now: Date, calendar: Calendar) -> Bool {
@@ -43,13 +47,7 @@ public struct Promise: Codable, Equatable, Identifiable, Sendable {
 
     /// 기한을 짧게 적은 글. 기한이 없으면 nil.
     public func dueText(at now: Date, calendar: Calendar) -> String? {
-        guard let due else { return nil }
-        if isOverdue(at: now, calendar: calendar) { return "기한 지남" }
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
-        let day = calendar.isDate(due, inSameDayAs: now) ? "오늘"
-            : calendar.isDate(due, inSameDayAs: tomorrow) ? "내일"
-            : due.korean(.dateTime.month().day(), calendar: calendar)
-        return isAllDay ? day : "\(day) \(due.koreanTime(calendar: calendar))"
+        due?.dueText(isAllDay: isAllDay, at: now, calendar: calendar)
     }
 
     /// 이 시각부터 사용자가 신경 써야 한다. 하루 전이 이미 지난 급한 약속은 기한 직전에 알린다.
@@ -60,11 +58,13 @@ public struct Promise: Codable, Equatable, Identifiable, Sendable {
         return early > sentAt ? early : deadline - Self.shortlyBefore
     }
 
-    func with(status: Status? = nil, isReminded: Bool? = nil, settledAt: Date? = nil) -> Promise {
+    func with(
+        status: Status? = nil, isReminded: Bool? = nil, settledAt: Date? = nil, isInReminders: Bool? = nil
+    ) -> Promise {
         Promise(
             id: id, title: title, due: due, isAllDay: isAllDay, recipient: recipient, subject: subject, sentAt: sentAt,
             status: status ?? self.status, isReminded: isReminded ?? self.isReminded,
-            settledAt: settledAt ?? self.settledAt)
+            settledAt: settledAt ?? self.settledAt, isInReminders: isInReminders ?? self.isInReminders)
     }
 }
 
@@ -97,6 +97,10 @@ extension ChatLibrary {
 
     public func markingReminded(_ ids: [String]) -> ChatLibrary {
         with(promises: promises.map { ids.contains($0.id) ? $0.with(isReminded: true) : $0 })
+    }
+
+    public func markingInReminders(_ id: String) -> ChatLibrary {
+        with(promises: promises.map { $0.id == id ? $0.with(isInReminders: true) : $0 })
     }
 
     public func settlingPromise(_ id: String, as status: Promise.Status, now: Date) -> ChatLibrary {

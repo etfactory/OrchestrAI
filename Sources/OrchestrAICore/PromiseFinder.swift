@@ -41,19 +41,11 @@ public struct PromiseFinder: Sendable {
 
     private func promise(from item: Payload.Item, id: String, mail: MailMessage) -> Promise? {
         guard let title = item.title?.modelValue?.singleLine(maxLength: Self.maxTitleLength).nonBlank else { return nil }
-        let draft = due(title: title, date: item.date, time: item.time, after: mail.receivedAt)
+        // 기한을 알 수 없으면 비워 두고 약속은 남긴다.
+        let draft = EventParser(calendar: calendar).due(date: item.date, time: item.time, after: mail.receivedAt)
         return Promise(
             id: id, title: title, due: draft?.start, isAllDay: draft?.isAllDay ?? true,
             recipient: mail.sender.singleLine(maxLength: Self.maxTitleLength),
             subject: mail.subject.singleLine(maxLength: Self.maxTitleLength), sentAt: mail.receivedAt)
-    }
-
-    /// 시각을 읽을 수 없으면 날짜만 쓴다. 날짜도 읽을 수 없거나 보낸 날보다 앞서면 기한을 비워 두고 약속은 남긴다.
-    private func due(title: String, date: String?, time: String?, after sentAt: Date) -> EventDraft? {
-        let drafts = [time, nil].lazy.compactMap { time in
-            try? EventParser(calendar: calendar).draft(
-                from: EventPayload(title: title, date: date, start: time, end: nil, location: nil))
-        }
-        return drafts.first.flatMap { $0.start < calendar.startOfDay(for: sentAt) ? nil : $0 }
     }
 }

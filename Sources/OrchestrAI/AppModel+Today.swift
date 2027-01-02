@@ -11,6 +11,7 @@ extension AppModel {
     /// 화면을 열 때 부른다. 방금 가져온 것이 있으면 다시 연결하지 않는다.
     func openToday() async {
         readCalendar()
+        await readReminders()
         if outsideTask != nil { return await waitForOutside() }
         // 자정을 넘겼으면 방금 가져온 것도 어제의 날씨다.
         if let outsideDate, calendar.isDateInToday(outsideDate), Date.now.timeIntervalSince(outsideDate) < Self.maxAge { return }

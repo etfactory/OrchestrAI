@@ -16,7 +16,7 @@ enum DocumentError: String, Codable, LocalizedError {
         case .noText: "글자를 찾지 못했습니다."
         case .tooLarge: "파일이 너무 큽니다."
         case .notDownloaded: "iCloud에만 있어 읽지 않았습니다."
-        case .unsupported: "읽을 수 없는 형식입니다. PDF, 워드, 메모장, 마크다운, CSV, 사진을 읽을 수 있습니다."
+        case .unsupported: "읽을 수 없는 형식입니다. PDF, 워드, 메모장, 마크다운, CSV, 사진, 음성 파일을 읽을 수 있습니다."
         case .folderFull: "폴더에서 읽은 글이 너무 많아 넣지 않았습니다."
         }
     }
@@ -43,10 +43,7 @@ enum DocumentReader {
     static func text(of file: URL) throws -> String {
         let kind = file.pathExtension.lowercased()
         guard supported.contains(kind) else { throw DocumentError.unsupported }
-        let values = try file.resourceValues(forKeys: statusKeys)
-        // 읽으면 내려받기가 시작되므로 건드리지 않는다.
-        guard values.isUbiquitousItem != true || values.ubiquitousItemDownloadingStatus != .notDownloaded
-        else { throw DocumentError.notDownloaded }
+        let values = try requireDownloaded(file)
         guard (values.fileSize ?? 0) <= maxFileSize else { throw DocumentError.tooLarge }
         let text = switch kind {
         case "pdf": try pdf(file)
@@ -57,6 +54,15 @@ enum DocumentReader {
         }
         guard let text = text.nonBlank else { throw DocumentError.noText }
         return String(text.prefix(maxTextLength))
+    }
+
+    /// iCloud에만 있는 파일은 읽으면 내려받기가 시작되므로 건드리지 않는다.
+    @discardableResult
+    static func requireDownloaded(_ file: URL) throws -> URLResourceValues {
+        let values = try file.resourceValues(forKeys: statusKeys)
+        guard values.isUbiquitousItem != true || values.ubiquitousItemDownloadingStatus != .notDownloaded
+        else { throw DocumentError.notDownloaded }
+        return values
     }
 
     /// 예전 윈도우 메모장 파일은 UTF-8이 아니다.

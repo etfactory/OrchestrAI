@@ -11,6 +11,8 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var statusItem: NSStatusItem?
     private var hotKey: HotKey?
     private var window: NSWindow?
+    /// 다듬을 글을 고르던 앱.
+    private var previousApp: NSRunningApplication?
 
     static func main() {
         let delegate = OrchestrAIApp()
@@ -39,7 +41,12 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 menuItem("백업 내보내기…", #selector(exportBackup)), menuItem("백업 가져오기…", #selector(importBackup)),
             ])
         popover.contentViewController = NSHostingController(
-            rootView: QuickChatView(model: model) { [weak self] in self?.showMainWindow() })
+            rootView: QuickChatView(model: model) { [weak self] in
+                self?.showMainWindow()
+            } goBack: { [weak self] in
+                self?.returnToPreviousApp()
+            })
+        NSApp.servicesProvider = self
         popover.behavior = .transient
         popover.appearance = NSAppearance(named: .darkAqua)
 
@@ -61,7 +68,9 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         model.startAutomation()
         // 로그인할 때는 메뉴 막대 아이콘만, 알림을 눌러 실행했을 때는 작은 창만 나타난다.
         let isAlertLaunch = notification.userInfo?[NSApplication.launchUserNotificationUserInfoKey] != nil
-        if !isLoginLaunch, !isAlertLaunch { showMainWindow() }
+        // 다른 앱의 서비스 메뉴에서 실행했을 때도 마찬가지다.
+        let isServiceLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool == false
+        if !isLoginLaunch, !isAlertLaunch, !isServiceLaunch { showMainWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -154,7 +163,26 @@ final class OrchestrAIApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         isRightClick ? showMainWindow() : togglePopover()
     }
 
+    /// 다른 앱에서 글을 고르고 오른쪽 클릭 > 서비스에서 부른다. 이름은 Info.plist의 NSMessage와 같아야 한다.
+    @objc func polishText(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        guard let text = pasteboard.string(forType: .string) else {
+            error.pointee = "고른 글을 읽지 못했습니다."
+            return
+        }
+        previousApp = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
+        model.openPolish(text)
+        showPopover()
+    }
+
+    private func returnToPreviousApp() {
+        popover.performClose(nil)
+        previousApp?.activate()
+        previousApp = nil
+    }
+
     private func togglePopover() {
+        // 직접 열었으면 전에 글을 고르던 앱으로 돌아갈 이유가 없다.
+        previousApp = nil
         popover.isShown ? popover.performClose(nil) : showPopover()
     }
 

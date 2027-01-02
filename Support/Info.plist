@@ -16,6 +16,17 @@
     <string>오늘과 내일 일정을 오늘 화면과 아침 브리핑에 보여 주기 위해 필요합니다. 일정은 이 Mac 밖으로 나가지 않습니다.</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
     <string>확인한 일정을 캘린더에 추가하기 위해 필요합니다.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>누른 할 일을 미리 알림에 추가하고, 오늘까지 할 일을 오늘 화면에 보여 주기 위해 필요합니다. 내용은 이 Mac 밖으로 나가지 않습니다.</string>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>OrchestrAI로 글 다듬기</string></dict>
+            <key>NSMessage</key><string>polishText</string>
+            <key>NSPortName</key><string>OrchestrAI</string>
+            <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array>
+        </dict>
+    </array>
     <key>NSAppleEventsUsageDescription</key>
     <string>Mail 앱의 최근 메일을 읽어 이 Mac 안에서 요약하기 위해 필요합니다.</string>
 </dict>

@@ -32,6 +32,14 @@ struct EventParser: Sendable {
         return EventDraft(title: title, start: start, end: end, isAllDay: false, location: location)
     }
 
+    /// 시각을 읽을 수 없으면 날짜만 쓴다. 날짜를 읽을 수 없거나 `after`의 날보다 앞서면 nil.
+    func due(date: String?, time: String?, after: Date) -> (start: Date, isAllDay: Bool)? {
+        let drafts = [time, nil].lazy.compactMap { time in
+            try? draft(from: EventPayload(title: "기한", date: date, start: time, end: nil, location: nil))
+        }
+        return drafts.first.flatMap { $0.start < calendar.startOfDay(for: after) ? nil : ($0.start, $0.isAllDay) }
+    }
+
     private func day(from text: String) throws -> Date {
         guard let match = text.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})/),
             let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)

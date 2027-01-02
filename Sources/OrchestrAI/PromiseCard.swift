@@ -26,6 +26,10 @@ struct PromiseCard: View {
                 HStack {
                     Button("지켰어요") { model.settlePromise(promise.id, as: .kept) }
                     Button("약속이 아니에요") { model.settlePromise(promise.id, as: .dismissed) }
+                    Spacer()
+                    ReminderButton(isAdded: promise.isInReminders, isAdding: model.addingReminders.contains(promise.id)) {
+                        model.addReminder(for: promise)
+                    }
                 }
             case .kept: Label("지켰습니다", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
             case .dismissed: Label("약속에서 뺐습니다", systemImage: "minus.circle").foregroundStyle(.secondary)

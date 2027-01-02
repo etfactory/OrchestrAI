@@ -3,12 +3,13 @@ import SwiftUI
 
 /// 메뉴 막대용 화면. 대화나 결정을 기다리는 메일을 보여 준다.
 struct QuickChatView: View {
-    enum Tab { case chat, inbox }
+    enum Tab { case chat, inbox, polish }
 
     private static let maxBadgeCount = 99
 
     let model: AppModel
     let openMainWindow: () -> Void
+    let goBack: () -> Void
     @State private var chatID: UUID?
     @State private var draft = ""
     @State private var attachment: URL?
@@ -19,6 +20,10 @@ struct QuickChatView: View {
             HStack {
                 LogoView(height: 24)
                 Spacer()
+                let isPolishing = model.quickTab == .polish
+                IconButton(title: isPolishing ? "채팅으로 돌아가기" : "글 다듬기", systemImage: "wand.and.stars") {
+                    model.quickTab = isPolishing ? .chat : .polish
+                }
                 inboxButton
                 IconButton(title: "새 채팅", systemImage: "square.and.pencil") {
                     chatID = nil
@@ -32,6 +37,7 @@ struct QuickChatView: View {
 
             switch model.quickTab {
             case .chat: conversation
+            case .polish: PolishView(model: model, goBack: goBack)
             case .inbox: InboxView(model: model, isCompact: true, openMainWindow: openMainWindow).id(model.quickOpenCount)
             }
         }

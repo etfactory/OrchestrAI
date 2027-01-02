@@ -69,6 +69,7 @@ private struct WeatherCard: View {
 }
 
 private struct AgendaCard: View {
+    private static let maxReminders = 10
     let model: AppModel
 
     var body: some View {
@@ -82,9 +83,34 @@ private struct AgendaCard: View {
                     Button("캘린더 일정도 보기") { Task { await model.connectCalendar() } }
                 }
             }
+            reminders
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    @ViewBuilder private var reminders: some View {
+        Text("미리 알림").font(.headline)
+        if let reminders = model.reminders {
+            if reminders.isEmpty { Text("오늘까지 할 일이 없습니다").foregroundStyle(.secondary) }
+            ForEach(Array(reminders.prefix(Self.maxReminders).enumerated()), id: \.offset) { _, reminder in
+                HStack {
+                    Text(reminder.title).lineLimit(1)
+                    Spacer()
+                    Text(reminder.dueText(at: model.clock, calendar: model.calendar) ?? "").font(.caption)
+                        .foregroundStyle(reminder.isOverdue(at: model.clock, calendar: model.calendar) ? Color.red : .secondary)
+                }
+            }
+            if reminders.count > Self.maxReminders {
+                Text("그 밖에 \(reminders.count - Self.maxReminders)건").font(.caption).foregroundStyle(.secondary)
+            }
+        } else {
+            HStack {
+                Text("오늘까지 할 일을 여기에서 볼 수 있습니다.").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("미리 알림도 보기") { Task { await model.connectReminders() } }
+            }
+        }
     }
 
     @ViewBuilder private func section(_ title: String, on day: Date) -> some View {

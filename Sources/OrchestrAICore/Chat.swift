@@ -13,6 +13,8 @@ public struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
         case digest([MailDigestItem], totalCount: Int)
         /// 사용자의 문서를 보고 쓴 답. 문서의 글이 이후 프롬프트에 들어가지 않도록 `text`와 구분한다.
         case documents(String, sources: [DocumentSource])
+        /// 받아쓴 음성 메모. 다른 사람의 말이 섞일 수 있어 이후 프롬프트에 넣지 않는다.
+        case memo(VoiceMemo)
         case failure(String)
     }
 

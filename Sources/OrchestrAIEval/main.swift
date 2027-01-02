@@ -3,7 +3,7 @@ import OrchestrAICore
 import OrchestrAILLM
 
 // 실제 모델로 한국어 요청을 시험한다. 아무것도 저장하지 않고 개인 정보도 읽지 않는다.
-// "requests", "documents", "files", "watches", "reports", "docker", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
+// "requests", "documents", "files", "watches", "reports", "docker", "memos", "polish", "mails", "promises", "replies"를 넘기면 그 부분만 실행한다.
 let part = CommandLine.arguments.dropFirst().first
 let calendar = Calendar(identifier: .gregorian)
 // 실행한 날에 따라 결과가 달라지지 않도록 날짜를 고정한다.
@@ -117,6 +117,31 @@ if part == nil || part == "files" {
             } onText: { _ in await first.show() }
             guard case .documents(let text, _) = answer else { return "답 없음" }
             return "\(text.contains("150만") ? "위약금 찾음" : "위약금 빠짐") | \(text)"
+        }
+    }
+}
+
+if part == nil || part == "memos" {
+    for test in memoCases {
+        await measure(String(test.transcript.prefix(30))) { () -> String in
+            let memo = try await MemoOrganizer(model: engine, calendar: calendar).organize(test.transcript, name: "메모", recordedAt: now)
+            let tasks = memo.tasks.map { "\($0.title) | \($0.due.map { $0.formatted(.iso8601.year().month().day().timeZone(separator: .omitted)) } ?? "-")" }
+            let dues = memo.tasks.map { task in
+                task.due.map { let parts = calendar.dateComponents([.month, .day, .hour], from: $0)
+                    return "\(parts.month ?? 0)/\(parts.day ?? 0)" + (task.isAllDay ? "" : " \(parts.hour ?? 0)시") } ?? "-"
+            }
+            let isRight = dues.sorted() == test.dues.sorted() && test.words.allSatisfy { memo.points.joined().contains($0) }
+            return "\(isRight ? "맞음" : "틀림, 기대 \(test.dues) \(test.words)") | \(dues)\n    \((memo.points + tasks).joined(separator: "\n    "))"
+        }
+    }
+}
+
+if part == nil || part == "polish" {
+    for test in polishCases {
+        await measure("\(test.style.title): \(test.text)") { () -> String in
+            let text = try await TextPolisher(model: engine).polish(test.text, as: test.style) { _ in }
+            let isRight = test.kept.allSatisfy(text.contains) && !test.gone.contains(where: text.contains)
+            return "\(isRight ? "맞음" : "틀림, 있어야 함 \(test.kept), 없어야 함 \(test.gone)") | \(text)"
         }
     }
 }

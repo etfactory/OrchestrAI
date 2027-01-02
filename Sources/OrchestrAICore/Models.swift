@@ -49,6 +49,16 @@ extension Date {
     func isOver(isAllDay: Bool, at now: Date, calendar: Calendar) -> Bool {
         isAllDay ? self < calendar.startOfDay(for: now) : self <= now
     }
+
+    /// 기한을 짧게 적은 글.
+    func dueText(isAllDay: Bool, at now: Date, calendar: Calendar) -> String {
+        if isOver(isAllDay: isAllDay, at: now, calendar: calendar) { return "기한 지남" }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
+        let day = calendar.isDate(self, inSameDayAs: now) ? "오늘"
+            : calendar.isDate(self, inSameDayAs: tomorrow) ? "내일"
+            : korean(.dateTime.month().day(), calendar: calendar)
+        return isAllDay ? day : "\(day) \(koreanTime(calendar: calendar))"
+    }
 }
 
 public enum AgentIntent: Equatable, Sendable {

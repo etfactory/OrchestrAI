@@ -27,6 +27,7 @@ extension AppModel {
             while !Task.isCancelled {
                 clock = .now
                 readCalendar()
+                await readReminders()
                 refreshDuePlugins()
                 refreshDueDocuments()
                 checkDueWatches()
